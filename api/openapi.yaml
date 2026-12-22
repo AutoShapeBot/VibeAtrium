@@ -1,0 +1,93 @@
+openapi: 3.1.0
+info:
+  title: VibeAtrium API
+  version: 0.1.0
+  description: >
+    校内自建应用统一门户 API（M1 进行中）。统一响应 `{ "data": ... }`，错误 `{ "error": { code, message, traceId } }`。
+    浏览器端使用会话 Cookie（HttpOnly），写请求必须携带 `X-CSRF-Token`（值等于 `va_csrf` Cookie）。
+    所有 /api/v1 接口除登录与公开站点信息外均需登录；管理端接口需要角色 platform_admin 或 auditor（只读）。
+servers:
+  - url: /api/v1
+paths:
+  /public/site:
+    get:
+      summary: 站点公开信息（登录页用），同时下发 CSRF Cookie
+      security: []
+      responses: { "200": { description: ok } }
+  /auth/login:
+    post:
+      summary: 用户名密码登录，成功下发会话 Cookie
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties: { username: { type: string }, password: { type: string } }
+      responses: { "200": { description: 登录成功，返回用户 }, "401": { description: 凭据无效 }, "403": { description: 账号被禁用或锁定 } }
+  /auth/logout:
+    post: { summary: 登出当前会话, responses: { "200": { description: ok } } }
+  /me:
+    get: { summary: 当前用户与角色, responses: { "200": { description: ok } } }
+  /portal/apps:
+    get:
+      summary: 看板（按 SSO / 仅登记分组，已按当前用户可见性过滤）
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+      responses: { "200": { description: "{ data: { sso: [], listed: [], total } }" } }
+  /portal/apps/{id}:
+    get: { summary: 应用详情（仅已发布/维护中且可见）, responses: { "200": { description: ok }, "404": { description: 不可见或不存在 } } }
+  /portal/apps/{id}/launch:
+    get: { summary: 校验状态与可见性、记录访问事件并返回入口 URL, responses: { "200": { description: "{ data: { redirectUrl } }" }, "403": { description: 无权访问 }, "409": { description: 已过期 } } }
+  /apps:
+    post: { summary: 创建应用草稿, responses: { "201": { description: created } } }
+    get: { summary: 应用列表（mine=1 仅自己；管理员默认全部）, responses: { "200": { description: ok } } }
+  /apps/{id}:
+    get: { summary: 应用详情（负责人/管理员/审计员）, responses: { "200": { description: ok } } }
+    patch: { summary: 编辑草稿或已驳回应用, responses: { "200": { description: ok } } }
+  /apps/{id}/submit:
+    post:
+      summary: 提交申请（actionType: new / renew / to_sso）
+      responses: { "200": { description: 返回审核记录 }, "422": { description: 未勾选知悉或缺少回调地址等 } }
+  /apps/{id}/attachments:
+    post: { summary: 上传凭据附件（multipart file；PDF/JPG/PNG）, responses: { "201": { description: created } } }
+    get: { summary: 附件列表, responses: { "200": { description: ok } } }
+  /apps/{id}/credentials/reset:
+    post: { summary: 重置 SSO 客户端密钥（明文仅返回一次）, responses: { "200": { description: ok } } }
+  /admin/reviews:
+    get: { summary: 审核列表（status 过滤）, responses: { "200": { description: ok } } }
+  /admin/reviews/{id}/decision:
+    post: { summary: 审核通过/驳回（decision: approve / reject；驳回必填 comment）, responses: { "200": { description: ok } } }
+  /admin/apps:
+    get: { summary: 全部应用管理列表, responses: { "200": { description: ok } } }
+  /admin/apps/{id}/status:
+    post: { summary: 管理员变更状态（maintenance / offline / published / archived）, responses: { "200": { description: ok } } }
+  /admin/apps/{id}/grants:
+    get: { summary: 查看可见范围, responses: { "200": { description: ok } } }
+    put: { summary: 替换可见范围（all / department / user）, responses: { "200": { description: ok } } }
+  /departments:
+    get: { summary: 组织树, responses: { "200": { description: ok } } }
+    post: { summary: 新增部门（管理员）, responses: { "201": { description: created } } }
+  /class-groups:
+    get: { summary: 班级列表, responses: { "200": { description: ok } } }
+    post: { summary: 新增班级（管理员）, responses: { "201": { description: created } } }
+  /users:
+    get: { summary: 用户列表（管理员/审计员）, responses: { "200": { description: ok } } }
+    post: { summary: 创建用户（管理员）, responses: { "201": { description: created } } }
+  /users/import:
+    post: { summary: CSV 批量导入（管理员）, responses: { "200": { description: 导入结果 } } }
+  /settings:
+    get: { summary: 系统设置, responses: { "200": { description: ok } } }
+    patch: { summary: 更新系统设置（管理员）, responses: { "200": { description: ok } } }
+  /audit-logs:
+    get: { summary: 审计日志查询（管理员/审计员）, responses: { "200": { description: ok } } }
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: va_session
+security:
+  - cookieAuth: []

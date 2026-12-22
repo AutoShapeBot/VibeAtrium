@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: vibeatrium
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-in-production}
+      POSTGRES_DB: vibeatrium
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vibeatrium -d vibeatrium"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        TARGETARCH: ${TARGETARCH:-arm64}
+    image: vibeatrium:${VIBE_VERSION:-dev}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      VIBE_DATABASE_URL: postgres://vibeatrium:${POSTGRES_PASSWORD:-change-me-in-production}@db:5432/vibeatrium?sslmode=disable
+      VIBE_PUBLIC_BASE_URL: ${VIBE_PUBLIC_BASE_URL:-http://localhost:8080}
+      VIBE_SESSION_SECRET: ${VIBE_SESSION_SECRET:-dev-only-change-me}
+      VIBE_BOOTSTRAP_USER: ${VIBE_BOOTSTRAP_USER:-admin}
+      VIBE_BOOTSTRAP_PASSWORD: ${VIBE_BOOTSTRAP_PASSWORD:-Admin@12345}
+      VIBE_STORAGE_DIR: /data/storage
+    ports:
+      - "8080:8080"
+    volumes:
+      - appdata:/data
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  appdata:

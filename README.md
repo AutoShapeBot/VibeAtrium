@@ -3,7 +3,7 @@
 > **One lobby, one pass, every employee-built app.**
 > 一个大厅、一张通行证，装下公司里所有自建应用。
 
-`Status: Requirements draft (v0.8) · Last updated: 2026-12-22`
+`Status: M1 in progress (requirements v0.8 · M1 design v0.1 · runnable skeleton) · Last updated: 2026-12-23`
 
 VibeAtrium 是企业/校园内自建应用（vibe-coded apps）的**统一门户、应用注册中心、身份中枢与使用洞察平台**。
 它让信息部门对分散在各处的员工自建系统做到「看得见、进得来、管得住、算得清」，也让员工在一个看板里发现并直接进入所有已接入系统，登录一次即可通行。
@@ -34,6 +34,18 @@ VibeAtrium 是企业/校园内自建应用（vibe-coded apps）的**统一门户
 - **Pluggable by design** — identity providers, LLM providers, notification channels and dashboard widgets are adapters behind interfaces.
 - **Convention over protocol invention** — reuse OIDC / OAuth2 / JWT / OpenAPI / MCP rather than custom auth.
 - **LLM-maintainable engineering** — code is mostly written and maintained by LLMs; humans own specs, review and ops. Spec-first (OpenAPI, migrations, Markdown), tests as guardrails, anti-magic modules, `AGENTS.md`, reproducible offline builds.
+
+## Implementation status
+
+Runnable local MVP slice is in place (Go backend + React SPA + PostgreSQL, single binary with embedded web assets):
+
+- ✅ Identity & org tree, students (college → major/grade → class, undergrad/postgrad), roles, CSV import, local login with lockout
+- ✅ Application registry: draft → submit → single-step review → publish; listed-mode SSO-guidance acknowledgement, 90-day expiry job, renew & upgrade-to-SSO requests, evidence attachments, form template download/upload, client credentials generation/reset
+- ✅ Portal board split into SSO / listed sections, search, three-tier visibility (all / department incl. sub-departments / specific users), launch interception + usage event recording
+- ✅ Audit log (append-only), system settings, admin console pages
+- ⏳ Next: OIDC Provider endpoints (thin IdP on `zitadel/oidc`, auth code + PKCE, refresh rotation, JWKS); integration tests; Docker image verification
+
+See [AGENTS.md](AGENTS.md) for commands, architecture rules and local PostgreSQL setup (portable PostgreSQL data dir in `.data/pg`, default admin `admin` / `Admin@12345`).
 
 ## Documentation
 

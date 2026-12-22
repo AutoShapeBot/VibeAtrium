@@ -1,0 +1,9 @@
+.git
+.workbuddy
+.data
+.data/
+bin/
+output/
+web/node_modules
+web/dist
+*.log
