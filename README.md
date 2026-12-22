@@ -3,12 +3,14 @@
 > **One lobby, one pass, every employee-built app.**
 > 一个大厅、一张通行证，装下公司里所有自建应用。
 
-`Status: Requirements draft (v0.3) · Last updated: 2026-12-22`
+`Status: Requirements draft (v0.4) · Last updated: 2026-12-22`
 
 VibeAtrium 是企业/校园内自建应用（vibe-coded apps）的**统一门户、应用注册中心、身份中枢与使用洞察平台**。
 它让信息部门对分散在各处的员工自建系统做到「看得见、进得来、管得住、算得清」，也让员工在一个看板里发现并直接进入所有已接入系统，登录一次即可通行。
 
 **Target deployment**: 校园/企业内网、离线环境、Docker 部署（ARM64 + 麒麟/统信）；PC 浏览器优先（含 Win7 上的 Chrome 109 / Firefox ESR 115）；LLM 通过 OpenAI 兼容网关对接本地模型（Qwen / DeepSeek）。
+
+**Stack**: Go backend · React + TypeScript + Vite SPA · PostgreSQL · modular monolith on single-host Docker Compose. Engineering baseline for LLM-written maintenance: spec-first, tests as guardrails, anti-magic modules, `AGENTS.md`, reproducible offline builds (NFR-7).
 
 **It is not**: 低代码搭建平台、应用托管/运行环境、业务流量网关，也不替代企业现有账号体系（可与之对接）。
 
@@ -31,6 +33,7 @@ VibeAtrium 是企业/校园内自建应用（vibe-coded apps）的**统一门户
 - **Modular monolith first** — clean domain modules (`identity`, `registry`, `analytics`, `agent`, `audit`) with an event bus, ready to split later.
 - **Pluggable by design** — identity providers, LLM providers, notification channels and dashboard widgets are adapters behind interfaces.
 - **Convention over protocol invention** — reuse OIDC / OAuth2 / JWT / OpenAPI / MCP rather than custom auth.
+- **LLM-maintainable engineering** — code is mostly written and maintained by LLMs; humans own specs, review and ops. Spec-first (OpenAPI, migrations, Markdown), tests as guardrails, anti-magic modules, `AGENTS.md`, reproducible offline builds.
 
 ## Documentation
 
