@@ -3,7 +3,7 @@
 > **One lobby, one pass, every employee-built app.**
 > 一个大厅、一张通行证，装下公司里所有自建应用。
 
-`Status: Requirements draft (v0.5) · Last updated: 2026-12-22`
+`Status: Requirements draft (v0.6) · Last updated: 2026-12-22`
 
 VibeAtrium 是企业/校园内自建应用（vibe-coded apps）的**统一门户、应用注册中心、身份中枢与使用洞察平台**。
 它让信息部门对分散在各处的员工自建系统做到「看得见、进得来、管得住、算得清」，也让员工在一个看板里发现并直接进入所有已接入系统，登录一次即可通行。
