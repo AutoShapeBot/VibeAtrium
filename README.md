@@ -1,1 +1,53 @@
 # VibeAtrium
+
+> **One lobby, one pass, every employee-built app.**
+> 一个大厅、一张通行证，装下公司里所有自建应用。
+
+`Status: Requirements draft (v0.1) · Last updated: 2026-12-22`
+
+VibeAtrium 是企业内部自建应用（vibe-coded apps）的**统一门户、应用注册中心、身份中枢与使用洞察平台**。
+它让信息部门对分散在各处的员工自建系统做到「看得见、进得来、管得住、算得清」，也让员工在一个看板里发现并直接进入所有已接入系统，登录一次即可通行。
+
+**It is not**: 低代码搭建平台、应用托管/运行环境、业务流量网关，也不替代企业现有账号体系（可与之对接）。
+
+## Core pillars
+
+| # | Pillar | What it delivers | Spec |
+|---|--------|------------------|------|
+| 1 | **Unified Portal Board** | 统一入口看板：应用卡片、分类检索、状态与健康标识、常用/收藏 | FR-1 |
+| 2 | **App Registry & Lifecycle** | 应用注册、审核、发布、版本、健康巡检、凭证轮换、下线归档 | FR-2 |
+| 3 | **Identity & SSO** | 用户/组织模型、统一身份源、OIDC 单点登录与单点登出、子系统接入规范 | FR-3 ~ FR-5 |
+| 4 | **Usage Analytics** | 按应用/部门/时间的访问、活跃、可用性统计与导出 | FR-6 |
+| 5 | **AI Copilot** | 页面右下角内置 Agent，按自然语言需求检索与推荐系统；可插拔 LLM | FR-7 |
+| 6 | **API-first & Agent-operable** | 全功能开放 API（无 UI 亦可完成全部操作）、OpenAPI 文档、细粒度鉴权与限流 | FR-8 |
+
+## Design principles
+
+- **Front-end / back-end decoupled** — SPA or SSR front-end consumes the same public API as any external client.
+- **API-first, headless-capable** — every user-facing capability has a documented, scoped API.
+- **Agent-ready security** — OAuth2 scopes, service accounts, token rate limiting, audit for every machine action.
+- **Modular monolith first** — clean domain modules (`identity`, `registry`, `analytics`, `agent`, `audit`) with an event bus, ready to split later.
+- **Pluggable by design** — identity providers, LLM providers, notification channels and dashboard widgets are adapters behind interfaces.
+- **Convention over protocol invention** — reuse OIDC / OAuth2 / JWT / OpenAPI / MCP rather than custom auth.
+
+## Documentation
+
+- [需求规格说明书（中文，完整版）](docs/requirements.zh-CN.md)
+
+## Roadmap (draft)
+
+| Milestone | Scope |
+|-----------|-------|
+| M0 | 需求评审、用户字段冻结、技术选型、接入规范 v1 |
+| M1 (MVP) | 看板 + 应用注册/审核 + 本地用户与组织 + OIDC SSO + 审计日志 |
+| M2 | 使用统计看板 + 角色权限 + 凭证轮换 + 单点登出 + 通知 |
+| M3 | 开放 API 体系完善（OpenAPI、Service Account、限流）+ AI Copilot |
+| M4 | 扩展点生态：身份源适配器、MCP Server、观测告警、可选的 OLAP 分析 |
+
+## Repository layout (planned)
+
+```
+docs/         requirements and integration specs
+apps/         portal (front-end) and api (back-end) — TBD
+packages/     shared SDKs, OIDC client helpers, OpenAPI clients
+```
