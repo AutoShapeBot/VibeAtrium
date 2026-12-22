@@ -38,6 +38,7 @@ VibeAtrium 是企业/校园内自建应用（vibe-coded apps）的**统一门户
 ## Documentation
 
 - [需求规格说明书（中文，完整版）](docs/requirements.zh-CN.md)
+- [M1 详细设计（功能清单、模块边界、数据模型、API 提纲、工程骨架）](docs/m1-design.zh-CN.md)
 - [应用接入申请表模板 v1.0](docs/templates/VibeAtrium应用接入申请表-v1.0.docx) — 线下两级会签用，平台内提供下载入口（FR-2.17）
 
 ## Roadmap (draft)
