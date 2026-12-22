@@ -22,6 +22,7 @@ import (
 	"github.com/AutoShapeBot/VibeAtrium/internal/audit"
 	"github.com/AutoShapeBot/VibeAtrium/internal/catalog"
 	"github.com/AutoShapeBot/VibeAtrium/internal/identity"
+	"github.com/AutoShapeBot/VibeAtrium/internal/idp"
 	"github.com/AutoShapeBot/VibeAtrium/internal/platform"
 	"github.com/AutoShapeBot/VibeAtrium/internal/portal"
 	"github.com/AutoShapeBot/VibeAtrium/internal/settings"
@@ -38,6 +39,7 @@ type Server struct {
 	pool      *pgxpool.Pool
 	storage   *platform.LocalStorage
 	identity  *identity.Service
+	idp       *idp.Service
 	catalog   *catalog.Service
 	access    *access.Service
 	portal    *portal.Service
@@ -48,7 +50,7 @@ type Server struct {
 	webFS     fs.FS
 }
 
-func New(cfg platform.Config, pool *pgxpool.Pool, storage *platform.LocalStorage, webFS fs.FS) *Server {
+func New(ctx context.Context, cfg platform.Config, pool *pgxpool.Pool, storage *platform.LocalStorage, webFS fs.FS) (*Server, error) {
 	s := &Server{
 		cfg:       cfg,
 		pool:      pool,
@@ -62,9 +64,14 @@ func New(cfg platform.Config, pool *pgxpool.Pool, storage *platform.LocalStorage
 	}
 	s.catalog = catalog.New(pool, storage, s.settings, s.audit)
 	s.portal = portal.New(s.catalog, s.access, s.analytics)
+	idpSvc, err := idp.New(ctx, cfg, pool, s.catalog, s.access, s.identity)
+	if err != nil {
+		return nil, err
+	}
+	s.idp = idpSvc
 	s.mux = http.NewServeMux()
 	s.routes()
-	return s
+	return s, nil
 }
 
 func (s *Server) Handler() http.Handler {
@@ -140,6 +147,11 @@ func (s *Server) routes() {
 
 	// audit
 	m.HandleFunc("GET /api/v1/audit-logs", s.handleListAudit)
+
+	// OAuth2 / OIDC provider (thin IdP)
+	m.HandleFunc("GET /.well-known/openid-configuration", s.idp.Handler().ServeHTTP)
+	m.HandleFunc("GET /oauth2/login", s.handleOIDCLogin)
+	m.Handle("/oauth2/", s.idp.Handler())
 
 	// SPA static (must be last)
 	m.HandleFunc("/", s.handleStatic)

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -181,6 +182,11 @@ func (s *Server) handleSetUserStatus(w http.ResponseWriter, r *http.Request) {
 	if err := s.identity.SetUserStatus(r.Context(), id, in.Status); err != nil {
 		s.fail(w, r, err)
 		return
+	}
+	if in.Status != "active" {
+		if err := s.idp.RevokeUserTokens(r.Context(), id); err != nil {
+			slog.Warn("revoke oidc tokens failed", "err", err, "user", id)
+		}
 	}
 	s.logAudit(r, "user.status_changed", "user", id, map[string]any{"status": in.Status})
 	u, err := s.identity.GetUser(r.Context(), id)

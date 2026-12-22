@@ -17,8 +17,15 @@ export default function Login() {
     setBusy(true);
     try {
       await login(username.trim(), password);
+      const next = new URLSearchParams(loc.search).get('next');
       const from = loc.state?.from;
-      nav(from && typeof from === 'string' && from.startsWith('/') ? from : '/', { replace: true });
+      const safe = (v: any) => v && typeof v === 'string' && v.startsWith('/') && !v.startsWith('//');
+      const target = safe(next) ? next : safe(from) ? from : '/';
+      if (target.startsWith('/oauth2/')) {
+        window.location.assign(target);
+      } else {
+        nav(target, { replace: true });
+      }
     } catch (e: any) {
       setErr(e.message || '登录失败');
     } finally {

@@ -68,7 +68,10 @@ func run() error {
 	if err != nil {
 		slog.Warn("web assets unavailable", "err", err)
 	}
-	srv := httpapi.New(cfg, pool, storage, webFS)
+	srv, err := httpapi.New(ctx, cfg, pool, storage, webFS)
+	if err != nil {
+		return err
+	}
 
 	httpSrv := &http.Server{
 		Addr:              cfg.Addr,

@@ -42,8 +42,9 @@ Runnable local MVP slice is in place (Go backend + React SPA + PostgreSQL, singl
 - ✅ Identity & org tree, students (college → major/grade → class, undergrad/postgrad), roles, CSV import, local login with lockout
 - ✅ Application registry: draft → submit → single-step review → publish; listed-mode SSO-guidance acknowledgement, 90-day expiry job, renew & upgrade-to-SSO requests, evidence attachments, form template download/upload, client credentials generation/reset
 - ✅ Portal board split into SSO / listed sections, search, three-tier visibility (all / department incl. sub-departments / specific users), launch interception + usage event recording
+- ✅ OIDC Provider（thin IdP on `zitadel/oidc`）: discovery, `/oauth2/authorize`（平台登录桥 `/oauth2/login`）, `/oauth2/token`（authorization code + PKCE S256, refresh token rotation with reuse detection）, `/oauth2/userinfo`, `/oauth2/keys`（RS256 JWKS）, `/oauth2/introspect`, `/oauth2/revoke`, `/oauth2/logout`; scopes `openid profile email phone department offline_access`
 - ✅ Audit log (append-only), system settings, admin console pages
-- ⏳ Next: OIDC Provider endpoints (thin IdP on `zitadel/oidc`, auth code + PKCE, refresh rotation, JWKS); integration tests; Docker image verification
+- ⏳ Next: integration tests in repo; Docker image verification; M2 (usage analytics, single logout, notifications)
 
 See [AGENTS.md](AGENTS.md) for commands, architecture rules and local PostgreSQL setup (portable PostgreSQL data dir in `.data/pg`, default admin `admin` / `Admin@12345`).
 
@@ -51,6 +52,7 @@ See [AGENTS.md](AGENTS.md) for commands, architecture rules and local PostgreSQL
 
 - [需求规格说明书（中文，完整版）](docs/requirements.zh-CN.md)
 - [M1 详细设计（功能清单、模块边界、数据模型、API 提纲、工程骨架）](docs/m1-design.zh-CN.md)
+- [OIDC 接入规范（子系统接入 v1）](docs/oidc-integration.zh-CN.md)
 - [应用接入申请表模板 v1.0](docs/templates/VibeAtrium应用接入申请表-v1.0.docx) — 线下两级会签用，平台内提供下载入口（FR-2.17）
 
 ## Roadmap (draft)

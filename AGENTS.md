@@ -20,6 +20,7 @@ cmd/server/            程序入口（配置、迁移、启动 HTTP、到期任�
 internal/platform/     配置、数据库连接与迁移、HTTP 中间件/响应/错误、本地对象存储
 internal/identity/     用户、组织树、班级、角色、本地登录认证、会话、CSV 导入、密码
 internal/catalog/      应用聚合：申请/审核/状态机、附件、可见范围、客户端凭证、到期扫描
+internal/idp/          薄 IdP（OIDC Provider，基于 zitadel/oidc）：授权码+PKCE、令牌签发/轮换/撤销、JWKS、用户信息与 claims
 internal/access/       可见性判定（全员 / 部门含子部门 / 指定用户）
 internal/portal/       看板查询、launch 跳转编排
 internal/analytics/    访问事件写入（M1 仅写入）
@@ -41,6 +42,7 @@ httpapi ──► portal ──► catalog ──► platform
    │           │           ├──► settings / audit / analytics / identity(仅验证与查询)
    │           └──► access ─┘
    ├──► identity / settings / audit / analytics
+   ├──► idp ──► catalog / access / identity（只读查询，不反写业务表）
    └──► templates
 ```
 
@@ -102,16 +104,18 @@ go test ./...
 
 ## 已知现状与后续切片（M1 进行中）
 
-已完成并可本地运行：S0 工程底座、S1 身份/组织/学生学籍/导入/本地登录、S3 大部分（应用申请、仅登记引导、审核单级流、状态机、附件、模板、凭证重置、到期任务）、S4（三档可见性看板与 launch 拦截）、S5 基础（审计、设置、登录锁定、CSRF、安全头、SPA）。
+已完成并可本地运行：S0 工程底座、S1 身份/组织/学生学籍/导入/本地登录、**S2 薄 IdP（OIDC Provider：`/.well-known/openid-configuration`、`/oauth2/authorize`（登录桥 `/oauth2/login`）、`/oauth2/token`、`/oauth2/userinfo`、`/oauth2/keys`、`/oauth2/introspect`、`/oauth2/revoke`、`/oauth2/logout`，授权码 + PKCE、refresh 轮换与复用检测）**、S3 大部分（应用申请、仅登记引导、审核单级流、状态机、附件、模板、凭证重置、到期任务）、S4（三档可见性看板与 launch 拦截）、S5 基础（审计、设置、登录锁定、CSRF、安全头、SPA）。
 
 尚未完成（按优先级）：
 
-1. **OIDC Provider（S2）**：`/.well-known/openid-configuration`、`/oauth2/authorize|token|userinfo|jwks|revoke|introspect`，基于成熟库（计划 `zitadel/oidc`）实现授权码 + PKCE、Refresh 轮换、JWKS；当前 `app_clients` 中已生成 client_id/secret 但令牌端点尚未实现。
+1. 集成测试入库（当前 `scripts/e2e/oidc_smoke.py` 为对运行中服务的端到端冒烟脚本，其余流程仍在本地 `.data/` 手测脚本中）。
 2. 附件/模板删除时的物理文件清理（当前只删数据库行）。
 3. 应用「变更申请（change）」流程（当前仅支持 new / renew / to_sso）。
 4. XLSX 导入（当前仅 CSV）。
-5. 集成测试（当前只有手工冒烟脚本，未入库）。
-6. Docker 镜像实测（Dockerfile / compose 已写，本机未安装 Docker 未验证）。
+5. 单点登出联动（M2）；OIDC 密钥轮换的运维脚本（当前只读取 active 密钥，未提供轮换入口）。
+6. Docker 镜像实测（Dockerfile / compose 已写，本机安装 Docker Desktop 后验证）。
+
+OIDC 接入文档见 `docs/oidc-integration.zh-CN.md`；冒烟测试：先启动服务，再执行 `python scripts/e2e/oidc_smoke.py`（需 Python 3，管理员默认密码 `Admin@12345`）。
 
 ## 禁区
 
