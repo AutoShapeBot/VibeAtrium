@@ -41,6 +41,7 @@ type Service struct {
 	issuer   string
 	catalog  *catalog.Service
 	access   *access.Service
+	keys     *keySet
 }
 
 // New creates the OIDC provider, making sure an RS256 signing key exists.
@@ -81,7 +82,7 @@ func New(ctx context.Context, cfg platform.Config, pool *pgxpool.Pool, cat *cata
 	if err != nil {
 		return nil, fmt.Errorf("init oidc provider: %w", err)
 	}
-	return &Service{provider: p, storage: st, issuer: issuer, catalog: cat, access: ac}, nil
+	return &Service{provider: p, storage: st, issuer: issuer, catalog: cat, access: ac, keys: keys}, nil
 }
 
 // Handler returns the http.Handler serving all OIDC/OAuth2 endpoints.
@@ -220,4 +221,20 @@ func (s *Service) RevokeUserTokens(ctx context.Context, userID string) error {
 	}
 	_, err := s.storage.pool.Exec(ctx, `UPDATE oidc_access_tokens SET revoked_at=now() WHERE subject=$1 AND revoked_at IS NULL`, userID)
 	return err
+}
+
+// RotateSigningKey creates a new RS256 signing key and retires the previous active keys.
+// Retired keys remain published in JWKS until PruneSigningKeys deactivates them.
+func (s *Service) RotateSigningKey(ctx context.Context) (string, error) {
+	return s.keys.rotate(ctx)
+}
+
+// PruneSigningKeys deactivates keys that were retired more than grace ago.
+func (s *Service) PruneSigningKeys(ctx context.Context, grace time.Duration) (int64, error) {
+	return s.keys.prune(ctx, grace)
+}
+
+// ListSigningKeys lists active signing keys with metadata; never exposes private material.
+func (s *Service) ListSigningKeys(ctx context.Context) ([]SigningKeyInfo, error) {
+	return s.keys.list(ctx)
 }

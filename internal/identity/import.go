@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -54,8 +55,53 @@ func (s *Service) ImportUsersCSV(ctx context.Context, r io.Reader) (*ImportResul
 	if err != nil {
 		return nil, platform.Validation("CSV 解析失败: " + err.Error())
 	}
+	return s.importRecords(ctx, records)
+}
+
+// ImportUsers imports staff/students from a CSV or XLSX file (format detected by extension, then magic bytes).
+func (s *Service) ImportUsers(ctx context.Context, filename string, r io.Reader) (*ImportResult, error) {
+	data, err := io.ReadAll(io.LimitReader(r, MaxImportBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) == 0 {
+		return nil, platform.Validation("导入文件为空")
+	}
+	if len(data) > MaxImportBytes {
+		return nil, platform.Validation("导入文件超过 10MB 上限")
+	}
+	lower := strings.ToLower(strings.TrimSpace(filename))
+	if strings.HasSuffix(lower, ".xls") {
+		return nil, platform.Validation("暂不支持旧版 .xls，请另存为 .xlsx 或 .csv 后导入")
+	}
+	isXLSX := strings.HasSuffix(lower, ".xlsx") || (!strings.HasSuffix(lower, ".csv") && len(data) > 4 && data[0] == 'P' && data[1] == 'K')
+	var records [][]string
+	if isXLSX {
+		rows, err := parseXLSX(data)
+		if err != nil {
+			return nil, err
+		}
+		records = rows
+	} else {
+		cr := csv.NewReader(bytes.NewReader(data))
+		cr.FieldsPerRecord = -1
+		cr.LazyQuotes = true
+		recs, err := cr.ReadAll()
+		if err != nil {
+			return nil, platform.Validation("CSV 解析失败: " + err.Error())
+		}
+		records = recs
+	}
+	return s.importRecords(ctx, records)
+}
+
+// importRecords applies a header + rows table (from CSV or XLSX) to the user directory.
+func (s *Service) importRecords(ctx context.Context, records [][]string) (*ImportResult, error) {
 	if len(records) < 2 {
-		return nil, platform.Validation("CSV 至少需要表头与一行数据")
+		return nil, platform.Validation("导入文件至少需要表头与一行数据")
+	}
+	if len(records)-1 > MaxImportRows {
+		return nil, platform.Validation("单次导入最多 2000 行数据，请拆分后重试")
 	}
 	header := records[0]
 	idx := map[string]int{}

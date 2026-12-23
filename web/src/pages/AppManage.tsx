@@ -120,6 +120,7 @@ export default function AppManage() {
       {app.status === 'rejected' && <div className="alert alert-warn">申请已被驳回：请根据审核意见修改后重新提交。</div>}
       {app.status === 'expired' && <div className="alert alert-warn">临时入口已过期并已从看板下线。请申请续期或升级为 SSO 接入。</div>}
       {app.status === 'pending' && <div className="alert alert-info">申请已提交，等待管理员审核。审核结果会在此页更新。</div>}
+      {app.pendingReviewId && app.status !== 'pending' && <div className="alert alert-info">已有申请正在审核中（续期 / 升级 SSO / 变更），请等待管理员处理。</div>}
 
       <div className="split">
         <div className="stack">
@@ -133,16 +134,24 @@ export default function AppManage() {
                 <span className="muted small">提交后状态变为待审核，由信息部门管理员审核。</span>
               </div>
             )}
-            {isListed && app.status === 'published' && (
+            {isListed && app.status === 'published' && !app.pendingReviewId && (
               <div className="action-row">
                 <button className="btn btn-primary" disabled={busy} onClick={() => submit('renew')}>申请续期</button>
                 <button className="btn" disabled={busy} onClick={() => setPanel(panel === 'to_sso' ? 'none' : 'to_sso')}>升级为 SSO</button>
+                <Link className="btn" to={`/my-apps/${id}/change`}>申请变更</Link>
               </div>
             )}
-            {isListed && app.status === 'expired' && (
+            {isListed && app.status === 'expired' && !app.pendingReviewId && (
               <div className="action-row">
                 <button className="btn btn-primary" disabled={busy} onClick={() => submit('renew')}>申请续期</button>
                 <button className="btn" disabled={busy} onClick={() => setPanel(panel === 'to_sso' ? 'none' : 'to_sso')}>升级为 SSO</button>
+                <Link className="btn" to={`/my-apps/${id}/change`}>申请变更</Link>
+              </div>
+            )}
+            {!isListed && (app.status === 'published' || app.status === 'maintenance') && !app.pendingReviewId && (
+              <div className="action-row">
+                <Link className="btn" to={`/my-apps/${id}/change`}>申请变更</Link>
+                <span className="muted small">修改名称、入口 URL、简介、部门等信息需提交变更审核。</span>
               </div>
             )}
             {app.status === 'maintenance' && <p className="muted">应用处于维护中，由管理员恢复上线。</p>}

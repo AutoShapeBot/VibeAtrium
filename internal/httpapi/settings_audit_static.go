@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"io/fs"
@@ -120,7 +121,7 @@ func (s *Server) handleUploadTemplate(w http.ResponseWriter, r *http.Request) {
 		platform.WriteError(w, r, http.StatusBadRequest, "bad_request", "请填写模板版本号")
 		return
 	}
-	if err := s.storage.Save("templates/appform.docx", strings.NewReader(string(data))); err != nil {
+	if err := s.storage.Save("templates/appform.docx", bytes.NewReader(data)); err != nil {
 		s.fail(w, r, err)
 		return
 	}

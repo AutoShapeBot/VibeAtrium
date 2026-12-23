@@ -3,7 +3,7 @@
 > **One lobby, one pass, every employee-built app.**
 > 一个大厅、一张通行证，装下公司里所有自建应用。
 
-`Status: M1 in progress (requirements v0.8 · M1 design v0.1 · runnable skeleton) · Last updated: 2026-12-23`
+`Status: M1 complete (requirements v0.8 · M1 design v0.1 · tested locally on amd64 & arm64 images) · Last updated: 2026-12-23`
 
 VibeAtrium 是企业/校园内自建应用（vibe-coded apps）的**统一门户、应用注册中心、身份中枢与使用洞察平台**。
 它让信息部门对分散在各处的员工自建系统做到「看得见、进得来、管得住、算得清」，也让员工在一个看板里发现并直接进入所有已接入系统，登录一次即可通行。
@@ -37,16 +37,17 @@ VibeAtrium 是企业/校园内自建应用（vibe-coded apps）的**统一门户
 
 ## Implementation status
 
-Runnable local MVP slice is in place (Go backend + React SPA + PostgreSQL, single binary with embedded web assets):
+**M1 (MVP) is implemented and tested locally** (Go backend + React SPA + PostgreSQL; single binary with embedded web assets; Docker images build for amd64 and arm64; `docker compose` stack runs):
 
-- ✅ Identity & org tree, students (college → major/grade → class, undergrad/postgrad), roles, CSV import, local login with lockout
-- ✅ Application registry: draft → submit → single-step review → publish; listed-mode SSO-guidance acknowledgement, 90-day expiry job, renew & upgrade-to-SSO requests, evidence attachments, form template download/upload, client credentials generation/reset
+- ✅ Identity & org tree, students (college → major/grade → class, undergrad/postgrad), roles, **CSV & XLSX import**, local login with lockout
+- ✅ Application registry: draft → submit → single-step review → publish; `new / renew / to_sso / change` requests; listed-mode SSO-guidance acknowledgement, 90-day expiry job, renew & upgrade-to-SSO, post-publish **change requests** with review diffs, evidence attachments (upload/download/delete with physical file cleanup), form template download/upload, client credentials generation/reset
 - ✅ Portal board split into SSO / listed sections, search, three-tier visibility (all / department incl. sub-departments / specific users), launch interception + usage event recording
-- ✅ OIDC Provider（thin IdP on `zitadel/oidc`）: discovery, `/oauth2/authorize`（平台登录桥 `/oauth2/login`）, `/oauth2/token`（authorization code + PKCE S256, refresh token rotation with reuse detection）, `/oauth2/userinfo`, `/oauth2/keys`（RS256 JWKS）, `/oauth2/introspect`, `/oauth2/revoke`, `/oauth2/logout`; scopes `openid profile email phone department offline_access`
+- ✅ OIDC Provider（thin IdP on `zitadel/oidc`）: discovery, `/oauth2/authorize`（平台登录桥 `/oauth2/login`）, `/oauth2/token`（authorization code + PKCE S256, refresh token rotation with reuse detection）, `/oauth2/userinfo`, `/oauth2/keys`（RS256 JWKS）, `/oauth2/introspect`, `/oauth2/revoke`, `/oauth2/logout`; scopes `openid profile email phone department offline_access`; **signing key rotation & pruning** via admin API/UI
 - ✅ Audit log (append-only), system settings, admin console pages
-- ⏳ Next: integration tests in repo; Docker image verification; M2 (usage analytics, single logout, notifications)
+- ✅ Engineering baseline: `AGENTS.md`, OpenAPI outline, versioned migrations, Go unit tests + end-to-end smoke scripts (`scripts/e2e/m1_smoke.py`, `scripts/e2e/oidc_smoke.py`), multi-stage Dockerfile + compose (verified on amd64; arm64 image built with buildx/QEMU)
+- ⏳ Next (M2): usage analytics dashboard, single logout across apps, notifications, announcements/favorites
 
-See [AGENTS.md](AGENTS.md) for commands, architecture rules and local PostgreSQL setup (portable PostgreSQL data dir in `.data/pg`, default admin `admin` / `Admin@12345`).
+Quick start (local): start PostgreSQL on `127.0.0.1:55432` (data dir `.data/pg`, see `AGENTS.md`), run `bin/vibeatrium.exe` with `VIBE_DATABASE_URL`, `VIBE_STORAGE_DIR`, `VIBE_PUBLIC_BASE_URL`, or `docker compose -f deploy/docker-compose.yml up -d --build` (`TARGETARCH=amd64` for local x86, default `arm64` for 信创 hosts). Default admin `admin` / `Admin@12345` — change it after first login.
 
 ## Documentation
 

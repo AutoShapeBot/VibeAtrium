@@ -92,7 +92,7 @@ export default function Users() {
       <div className="page-head">
         <div>
           <h1>用户管理</h1>
-          <p className="muted">维护教职工与学生账号、角色与状态；支持 CSV 批量导入（首次导入的密码为空时将生成随机密码，请导入后重置）。</p>
+          <p className="muted">维护教职工与学生账号、角色与状态；支持 CSV / XLSX 批量导入（首次导入的密码为空时将生成随机密码，请导入后重置）。</p>
         </div>
         <div className="detail-actions">
           {me?.isAdmin && <button className="btn btn-primary" onClick={() => setShowCreate(!showCreate)}>{showCreate ? '收起表单' : '＋ 新建用户'}</button>}
@@ -156,11 +156,11 @@ export default function Users() {
           <a className="btn btn-sm" href="#" onClick={(e) => { e.preventDefault(); downloadFile('/users/import-template?type=student'); }}>下载学生导入模板</a>
           <a className="btn btn-sm" href="#" onClick={(e) => { e.preventDefault(); downloadFile('/users/import-template?type=staff'); }}>下载教职工导入模板</a>
           <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
-            选择 CSV 文件导入
-            <input type="file" accept=".csv,text/csv" style={{ display: 'none' }} onChange={doImport} />
+            选择 CSV / XLSX 文件导入
+            <input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style={{ display: 'none' }} onChange={doImport} />
           </label>
         </div>
-        <p className="muted small">CSV 需 UTF-8 编码、含表头；列：username, display_name, identity_type, employee_no/student_no, email, dept, title, education_level, grade, major, class_name, password（可选）。学生学号必填、班级不存在时自动创建。</p>
+        <p className="muted small">支持 CSV（UTF-8 编码）与 XLSX（读取首个工作表），需含表头；列：username, display_name, identity_type, employee_no/student_no, email, dept, title, education_level, grade, major, class_name, password（可选）。学生学号必填、班级不存在时自动创建；单次最多 2,000 行、10MB。</p>
         {importRes && importRes.failed?.length > 0 && (
           <div className="table-wrap">
             <table className="table table-sm">

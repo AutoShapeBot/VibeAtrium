@@ -49,13 +49,23 @@ paths:
     patch: { summary: 编辑草稿或已驳回应用, responses: { "200": { description: ok } } }
   /apps/{id}/submit:
     post:
-      summary: 提交申请（actionType: new / renew / to_sso）
-      responses: { "200": { description: 返回审核记录 }, "422": { description: 未勾选知悉或缺少回调地址等 } }
+      summary: 提交申请（actionType: new / renew / to_sso / change）
+      description: >
+        new 需先勾选 listedAcknowledged 或提供 redirectUris；renew 仅限仅登记应用；to_sso 需提供 redirectUris；
+        change 仅限已发布/维护中的应用，请求体带 `changes`（name/summary/icon/entryUrl/deptId/category/tags/environment/contact/description 的增量字段），
+        审核通过后生效。同一应用同一时间只允许一条待审核申请（409）。
+      responses: { "200": { description: 返回审核记录 }, "409": { description: 已有待审核申请或状态不允许 }, "422": { description: 未勾选知悉、缺少回调地址、无有效变更等 } }
   /apps/{id}/attachments:
     post: { summary: 上传凭据附件（multipart file；PDF/JPG/PNG）, responses: { "201": { description: created } } }
     get: { summary: 附件列表, responses: { "200": { description: ok } } }
+  /apps/{id}/attachments/{aid}:
+    delete: { summary: 删除尚未随申请提交的附件（同时清理本地存储文件）, responses: { "200": { description: ok } } }
+  /attachments/{aid}/download:
+    get: { summary: 下载附件（负责人/管理员/审计员）, responses: { "200": { description: file }, "404": { description: not_found } } }
   /apps/{id}/credentials/reset:
     post: { summary: 重置 SSO 客户端密钥（明文仅返回一次）, responses: { "200": { description: ok } } }
+  /apps/{id}/callbacks:
+    put: { summary: 更新 SSO 回调地址白名单, responses: { "200": { description: ok } } }
   /admin/reviews:
     get: { summary: 审核列表（status 过滤）, responses: { "200": { description: ok } } }
   /admin/reviews/{id}/decision:
@@ -77,12 +87,18 @@ paths:
     get: { summary: 用户列表（管理员/审计员）, responses: { "200": { description: ok } } }
     post: { summary: 创建用户（管理员）, responses: { "201": { description: created } } }
   /users/import:
-    post: { summary: CSV 批量导入（管理员）, responses: { "200": { description: 导入结果 } } }
+    post: { summary: CSV / XLSX 批量导入（管理员；multipart file，XLSX 读取首个工作表；上限 2000 行 / 10MB）, responses: { "200": { description: 导入结果 total/created/failed } } }
   /settings:
     get: { summary: 系统设置, responses: { "200": { description: ok } } }
     patch: { summary: 更新系统设置（管理员）, responses: { "200": { description: ok } } }
   /audit-logs:
     get: { summary: 审计日志查询（管理员/审计员）, responses: { "200": { description: ok } } }
+  /admin/oidc/keys:
+    get: { summary: OIDC 签名密钥列表（管理员/审计员；当前签名密钥与已轮换密钥）, responses: { "200": { description: ok } } }
+  /admin/oidc/keys/rotate:
+    post: { summary: 轮换 OIDC 签名密钥（管理员；生成新密钥，旧密钥保留在 JWKS 验证期）, responses: { "200": { description: 新 kid 与密钥列表 } } }
+  /admin/oidc/keys/prune:
+    post: { summary: 停用已过宽限期的旧公钥（管理员，body: { graceDays }）, responses: { "200": { description: removed 与剩余密钥 } } }
 components:
   securitySchemes:
     cookieAuth:

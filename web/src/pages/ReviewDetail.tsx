@@ -25,6 +25,7 @@ export default function ReviewDetail() {
 
   const snap = typeof rv.snapshot === 'string' ? JSON.parse(rv.snapshot) : (rv.snapshot || {});
   const app = snap.app || {};
+  const diffs: { field: string; label: string; old: string; new: string }[] = snap.diffs || [];
   const isListedAction = (rv.actionType === 'new' && app.authMode === 'listed') || rv.actionType === 'renew';
   const canDecide = me?.isAdmin && rv.status === 'pending';
 
@@ -76,6 +77,25 @@ export default function ReviewDetail() {
         <div className="stack">
           <section className="card">
             <h2>申请快照</h2>
+            {rv.actionType === 'change' && diffs.length > 0 && (
+              <>
+                <h4>本次变更内容（{diffs.length} 项）</h4>
+                <div className="table-wrap">
+                  <table className="table table-sm">
+                    <thead><tr><th>字段</th><th>变更前</th><th>变更后</th></tr></thead>
+                    <tbody>
+                      {diffs.map((d) => (
+                        <tr key={d.field}>
+                          <td>{d.label}</td>
+                          <td className="break">{d.old}</td>
+                          <td className="break"><strong>{d.new}</strong></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
             <dl className="info-list">
               <div><dt>应用名称</dt><dd>{app.name}</dd></div>
               <div><dt>简介</dt><dd>{app.summary || '—'}</dd></div>
@@ -90,7 +110,7 @@ export default function ReviewDetail() {
                 <div><dt>仅登记知悉</dt><dd>{snap.listedAcknowledged ? '申请人已勾选知悉临时出口说明' : '未勾选'}</dd></div>
               )}
             </dl>
-            {(app.authMode === 'sso' || rv.actionType === 'to_sso') && (
+            {((rv.actionType === 'new' && app.authMode === 'sso') || rv.actionType === 'to_sso') && (
               <>
                 <h4>SSO 回调地址</h4>
                 <ul className="plain-list">

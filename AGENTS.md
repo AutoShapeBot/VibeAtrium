@@ -102,20 +102,34 @@ go test ./...
 6. **离线构建**：新增 Go 依赖后执行 `go mod tidy`；离线打包时在有网构建机执行 `go mod vendor`，将 `vendor/` 随源码一起带入内网构建（`vendor/` 体积较大不入库，仓库只锁 `go.mod` + `go.sum`）；前端只用 `package-lock.json` 锁定依赖；不引用任何外部 CDN、字体或远程脚本。
 7. **前端兼容基线**：Chromium ≥ 108 / Firefox ESR 115（Win7 上最后版本），不引入仅新版浏览器支持的 API。
 
-## 已知现状与后续切片（M1 进行中）
+## M1 现状（已完成）与后续
 
-已完成并可本地运行：S0 工程底座、S1 身份/组织/学生学籍/导入/本地登录、**S2 薄 IdP（OIDC Provider：`/.well-known/openid-configuration`、`/oauth2/authorize`（登录桥 `/oauth2/login`）、`/oauth2/token`、`/oauth2/userinfo`、`/oauth2/keys`、`/oauth2/introspect`、`/oauth2/revoke`、`/oauth2/logout`，授权码 + PKCE、refresh 轮换与复用检测）**、S3 大部分（应用申请、仅登记引导、审核单级流、状态机、附件、模板、凭证重置、到期任务）、S4（三档可见性看板与 launch 拦截）、S5 基础（审计、设置、登录锁定、CSRF、安全头、SPA）。
+M1（S0–S6）已全部落地并在本机验证：
 
-尚未完成（按优先级）：
+- **S0 工程底座**：config/迁移/`AGENTS.md`/OpenAPI 骨架/`deploy/Dockerfile` + `docker-compose.yml`；amd64 与 **arm64** 镜像均已构建通过，compose 栈（Postgres + server）可启动并通过端到端冒烟。
+- **S1 身份与组织**：组织树、用户、角色、学生学籍与班级（`class_groups`）、CSV 与 **XLSX** 批量导入（读取首个工作表，上限 2,000 行 / 10MB）、密码登录、会话、CSRF、登录锁定、管理页面。
+- **S2 薄 IdP**：OIDC Provider（`/.well-known/openid-configuration`、`/oauth2/authorize`、登录桥 `/oauth2/login`、`/oauth2/token`、`/oauth2/userinfo`、`/oauth2/keys`、`/oauth2/introspect`、`/oauth2/revoke`、`/oauth2/logout`），授权码 + PKCE、refresh 轮换与复用检测；**签名密钥轮换**（`/api/v1/admin/oidc/keys` 列表、`rotate`、`prune`，旧公钥保留在 JWKS 验证期）。
+- **S3 应用注册与审核**：申请→单级审核→发布状态机；`new / renew / to_sso / change` 四种申请；**change 变更申请**（已发布/维护中应用提交元数据变更，快照记录 diffs，审核通过后生效）；仅登记引导与 90 天到期、续期；附件上传/下载/删除（删除与上传失败时清理物理文件）；申请表模板下载与管理员替换；凭证生成/重置；同一应用只允许一条待审核申请。
+- **S4 看板与授权**：SSO / 仅登记分区、搜索、三档可见性（全员/部门含子部门/指定用户）、launch 拦截与访问事件。
+- **S5 审计、设置、安全**：只追加审计、系统设置、CSRF、安全头、登录锁定、URL SSRF 基础校验；审计覆盖关键动作（含附件删除、密钥轮换）。
+- **S6 离线交付**：多阶段 Dockerfile（Node 构建前端 → Go 静态编译 → alpine 运行）、compose、离线构建依赖说明（vendor + lockfile）。
 
-1. 集成测试入库（当前 `scripts/e2e/oidc_smoke.py` 为对运行中服务的端到端冒烟脚本，其余流程仍在本地 `.data/` 手测脚本中）。
-2. 附件/模板删除时的物理文件清理（当前只删数据库行）。
-3. 应用「变更申请（change）」流程（当前仅支持 new / renew / to_sso）。
-4. XLSX 导入（当前仅 CSV）。
-5. 单点登出联动（M2）；OIDC 密钥轮换的运维脚本（当前只读取 active 密钥，未提供轮换入口）。
-6. Docker 镜像实测（Dockerfile / compose 已写，本机安装 Docker Desktop 后验证）。
+测试与验证命令（服务启动后）：
 
-OIDC 接入文档见 `docs/oidc-integration.zh-CN.md`；冒烟测试：先启动服务，再执行 `python scripts/e2e/oidc_smoke.py`（需 Python 3，管理员默认密码 `Admin@12345`）。
+```bash
+go vet ./... && go test ./...                      # 单元测试（xlsx、change 校验、URL 校验、存储）
+python scripts/e2e/m1_smoke.py                     # M1 全流程冒烟（55 项断言；STORAGE_DIR=... 可校验物理文件清理）
+BASE_URL=http://localhost:8080 python scripts/e2e/oidc_smoke.py   # OIDC 授权码/令牌/轮换/撤销 19 项断言
+```
+
+尚未完成（M2 及以后，不在 M1 范围）：
+
+1. 单点登出联动（在应用 A 退出同时结束其他应用与平台会话）；通知通道（邮件/IM 到期提醒、审核提醒）。
+2. 使用统计看板与导出（`usage_events` 当前只写入）。
+3. `change` 申请目前不覆盖回调地址（SSO 回调由负责人直接在凭证页修改）；OIDC 密钥轮换为单实例内存缓存，多副本部署需重启或后续加刷新。
+4. 公告/收藏/常用/最近使用、看板组件化、班级/年级粒度授权（P1）。
+5. CAS 统一身份认证适配器（待学校提供接入信息，见 Q2）；XLSX 下载模板与更丰富导入校验。
+6. OpenAPI 文档仍为提纲级（接口以 `internal/httpapi` 为准并逐步回填）。
 
 ## 禁区
 

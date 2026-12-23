@@ -148,6 +148,11 @@ func (s *Server) routes() {
 	// audit
 	m.HandleFunc("GET /api/v1/audit-logs", s.handleListAudit)
 
+	// OIDC signing key management
+	m.HandleFunc("GET /api/v1/admin/oidc/keys", s.handleListOIDCKeys)
+	m.HandleFunc("POST /api/v1/admin/oidc/keys/rotate", s.handleRotateOIDCKey)
+	m.HandleFunc("POST /api/v1/admin/oidc/keys/prune", s.handlePruneOIDCKeys)
+
 	// OAuth2 / OIDC provider (thin IdP)
 	m.HandleFunc("GET /.well-known/openid-configuration", s.idp.Handler().ServeHTTP)
 	m.HandleFunc("GET /oauth2/login", s.handleOIDCLogin)

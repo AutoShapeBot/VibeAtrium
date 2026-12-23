@@ -6,6 +6,7 @@ import Board from './pages/Board';
 import AppDetail from './pages/AppDetail';
 import MyApps from './pages/MyApps';
 import AppForm from './pages/AppForm';
+import AppChange from './pages/AppChange';
 import AppManage from './pages/AppManage';
 import ReviewList from './pages/ReviewList';
 import ReviewDetail from './pages/ReviewDetail';
@@ -80,6 +81,7 @@ export default function App() {
             <Route path="/my-apps" element={<MyApps />} />
             <Route path="/my-apps/new" element={<AppForm />} />
             <Route path="/my-apps/:id/edit" element={<AppForm />} />
+            <Route path="/my-apps/:id/change" element={<AppChange />} />
             <Route path="/my-apps/:id" element={<AppManage />} />
             <Route path="/admin/reviews" element={<RequireAuth roles={['platform_admin', 'auditor']}><ReviewList /></RequireAuth>} />
             <Route path="/admin/reviews/:id" element={<RequireAuth roles={['platform_admin', 'auditor']}><ReviewDetail /></RequireAuth>} />

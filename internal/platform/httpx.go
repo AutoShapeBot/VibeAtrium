@@ -198,4 +198,21 @@ func (s *LocalStorage) Path(key string) (string, error) {
 	return filepath.Join(s.Dir, filepath.FromSlash(key)), nil
 }
 
+// Delete removes a stored object. A missing file is treated as already deleted.
+// Empty parent directories are pruned on a best-effort basis.
+func (s *LocalStorage) Delete(key string) error {
+	p, err := s.Path(key)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	parent := filepath.Dir(p)
+	if parent != s.Dir && strings.HasPrefix(parent, s.Dir+string(filepath.Separator)) {
+		_ = os.Remove(parent)
+	}
+	return nil
+}
+
 func NewID() string { return uuid.NewString() }

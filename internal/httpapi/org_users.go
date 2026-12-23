@@ -259,26 +259,27 @@ func (s *Server) handleImportUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
-		if err := r.ParseMultipartForm(8 << 20); err != nil {
+		r.Body = http.MaxBytesReader(w, r.Body, identity.MaxImportBytes+1<<20)
+		if err := r.ParseMultipartForm(identity.MaxImportBytes + 1<<20); err != nil {
 			platform.WriteError(w, r, http.StatusBadRequest, "bad_request", "上传内容过大或格式错误")
 			return
 		}
-		file, _, err := r.FormFile("file")
+		file, hdr, err := r.FormFile("file")
 		if err != nil {
 			platform.WriteError(w, r, http.StatusBadRequest, "bad_request", "缺少文件字段 file")
 			return
 		}
 		defer file.Close()
-		res, err := s.identity.ImportUsersCSV(r.Context(), file)
+		res, err := s.identity.ImportUsers(r.Context(), hdr.Filename, file)
 		if err != nil {
 			s.fail(w, r, err)
 			return
 		}
-		s.logAudit(r, "users.imported", "user", "", map[string]any{"total": res.Total, "created": res.Created, "failed": len(res.Failed)})
+		s.logAudit(r, "users.imported", "user", "", map[string]any{"total": res.Total, "created": res.Created, "failed": len(res.Failed), "file": hdr.Filename})
 		platform.WriteJSON(w, http.StatusOK, res)
 		return
 	}
-	res, err := s.identity.ImportUsersCSV(r.Context(), r.Body)
+	res, err := s.identity.ImportUsers(r.Context(), "upload.csv", r.Body)
 	if err != nil {
 		s.fail(w, r, err)
 		return

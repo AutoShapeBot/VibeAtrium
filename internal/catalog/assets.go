@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -16,7 +17,6 @@ import (
 	"github.com/AutoShapeBot/VibeAtrium/internal/audit"
 	"github.com/AutoShapeBot/VibeAtrium/internal/platform"
 )
-
 var allowedMimes = map[string]string{
 	"application/pdf": ".pdf",
 	"image/jpeg":      ".jpg",
@@ -82,6 +82,9 @@ func (s *Service) UploadAttachment(ctx context.Context, actor *platform.AuthUser
 		VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING attachment_id`,
 		appID, base, sniffed, len(data), hex.EncodeToString(sum[:]), key, actor.ID).Scan(&id)
 	if err != nil {
+		if derr := s.storage.Delete(key); derr != nil {
+			slog.Warn("delete orphan attachment file failed", "err", derr, "key", key)
+		}
 		return nil, err
 	}
 	_ = s.audit.Log(ctx, audit.Entry{ActorID: actor.ID, Action: "app.attachment_uploaded", TargetType: "application", TargetID: appID, Detail: map[string]any{"attachmentId": id, "fileName": base, "size": len(data)}})
@@ -112,7 +115,13 @@ func (s *Service) DeleteAttachment(ctx context.Context, actor *platform.AuthUser
 	if _, err := s.pool.Exec(ctx, `DELETE FROM app_attachments WHERE attachment_id=$1`, attachmentID); err != nil {
 		return err
 	}
-	// best-effort removal from local storage is omitted; row deletion is authoritative
+	// Remove the physical file after the row is gone; a failure here leaves an orphan
+	// file but never breaks the delete request.
+	if err := s.storage.Delete(key); err != nil {
+		slog.Warn("delete attachment file failed", "err", err, "key", key, "attachment", attachmentID)
+	}
+	_ = s.audit.Log(ctx, audit.Entry{ActorID: actor.ID, Action: "app.attachment_deleted", TargetType: "application", TargetID: appID,
+		Detail: map[string]any{"attachmentId": attachmentID}})
 	return nil
 }
 

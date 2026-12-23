@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { api, downloadFile } from '../api';
+import { api, downloadFile, fmtTime } from '../api';
 
 const INT_KEYS = ['listed.default_days', 'attachment.max_size_mb', 'attachment.max_count', 'login.fail_threshold', 'login.lock_minutes'];
 const BOOL_KEYS = ['attachment.required.new', 'attachment.required.renew', 'attachment.required.change', 'attachment.required.to_sso'];
@@ -10,13 +10,40 @@ export default function Settings() {
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [tplVersion, setTplVersion] = useState('');
+  const [keys, setKeys] = useState<any[]>([]);
+
+  const loadKeys = () => api('/admin/oidc/keys').then((r) => setKeys(r.items || [])).catch(() => {});
 
   useEffect(() => {
     api('/settings').then((v) => {
       setS(v);
       setTplVersion(v['template.version'] || '1.0');
     }).catch((e) => setErr(e.message)).finally(() => setLoading(false));
+    loadKeys();
   }, []);
+
+  const rotateKey = async () => {
+    if (!confirm('轮换后将生成新的签名密钥并立即用于签发新令牌；旧公钥仍保留在 JWKS 中以便存量令牌继续验签。确定轮换？')) return;
+    setErr(''); setMsg('');
+    try {
+      const r = await api('/admin/oidc/keys/rotate', { method: 'POST', body: {} });
+      setKeys(r.items || []);
+      setMsg(`已生成新签名密钥 ${r.kid}，旧密钥转入验证期。`);
+    } catch (e: any) { setErr(e.message); }
+  };
+
+  const pruneKeys = async () => {
+    const d = prompt('停用多少天之前已轮换的旧公钥（早于该时间的旧公钥将不再发布在 JWKS 中）？', '30');
+    if (d === null) return;
+    const days = Number(d);
+    if (!Number.isFinite(days) || days < 0) { setErr('请输入不小于 0 的整数天数'); return; }
+    setErr(''); setMsg('');
+    try {
+      const r = await api('/admin/oidc/keys/prune', { method: 'POST', body: { graceDays: days } });
+      setKeys(r.items || []);
+      setMsg(`已停用 ${r.removed} 个过期旧公钥。`);
+    } catch (e: any) { setErr(e.message); }
+  };
 
   const save = async () => {
     setErr(''); setMsg('');
@@ -102,6 +129,34 @@ export default function Settings() {
           <div className="form-actions"><button className="btn btn-primary" onClick={save}>保存设置</button></div>
         </section>
       </div>
+
+      <section className="card">
+        <h2>OIDC 签名密钥</h2>
+        <p className="muted small">签发 ID Token 使用 RS256 非对称密钥；公钥发布在 <span className="mono">/.well-known/openid-configuration</span> 指向的 <span className="mono">jwks_uri</span>。轮换后新密钥立即生效，旧公钥保留一段时间供各应用验签存量令牌，验证期结束后可清理停用。</p>
+        <div className="action-row">
+          <button className="btn" onClick={rotateKey}>轮换签名密钥</button>
+          <button className="btn btn-sm" onClick={pruneKeys}>清理过期旧公钥</button>
+        </div>
+        <div className="table-wrap">
+          <table className="table table-sm">
+            <thead><tr><th>KID</th><th>算法</th><th>状态</th><th>创建时间</th><th>停止签发于</th></tr></thead>
+            <tbody>
+              {keys.map((k) => (
+                <tr key={k.kid}>
+                  <td className="mono">{k.kid}</td>
+                  <td>{k.alg}</td>
+                  <td>
+                    {k.current ? <span className="badge badge-green">当前签名密钥</span> : k.retiredAt ? <span className="badge badge-amber">已轮换 · 仅验证</span> : <span className="badge badge-gray">备用</span>}
+                  </td>
+                  <td className="muted small">{fmtTime(k.createdAt)}</td>
+                  <td className="muted small">{fmtTime(k.retiredAt)}</td>
+                </tr>
+              ))}
+              {keys.length === 0 && <tr><td colSpan={5} className="muted">暂无密钥信息</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

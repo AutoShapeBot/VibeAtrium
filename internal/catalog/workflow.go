@@ -59,11 +59,12 @@ type Review struct {
 }
 
 type SubmitInput struct {
-	ActionType         string   `json:"actionType"`
-	ListedAcknowledged bool     `json:"listedAcknowledged"`
-	RedirectURIs       []string `json:"redirectUris"`
-	LogoutURIs         []string `json:"logoutUris"`
-	TemplateVersion    string   `json:"templateVersion"`
+	ActionType         string      `json:"actionType"`
+	ListedAcknowledged bool        `json:"listedAcknowledged"`
+	RedirectURIs       []string    `json:"redirectUris"`
+	LogoutURIs         []string    `json:"logoutUris"`
+	TemplateVersion    string      `json:"templateVersion"`
+	Changes            *AppChanges `json:"changes"`
 }
 
 func (s *Service) SubmitApp(ctx context.Context, actor *platform.AuthUser, appID string, in SubmitInput) (*Review, error) {
@@ -73,6 +74,13 @@ func (s *Service) SubmitApp(ctx context.Context, actor *platform.AuthUser, appID
 	}
 	if !actor.IsAdmin() && !app.hasOwner(actor.ID) {
 		return nil, platform.Forbidden("只能提交自己负责的应用")
+	}
+	var pending int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM app_reviews WHERE app_id=$1 AND status='pending'`, appID).Scan(&pending); err != nil {
+		return nil, err
+	}
+	if pending > 0 {
+		return nil, platform.Conflict("该应用已有待审核的申请，请等待处理后再提交")
 	}
 	switch in.ActionType {
 	case "new":
@@ -86,6 +94,10 @@ func (s *Service) SubmitApp(ctx context.Context, actor *platform.AuthUser, appID
 	case "to_sso":
 		if app.AuthMode != "listed" || (app.Status != "published" && app.Status != "expired" && app.Status != "maintenance") {
 			return nil, platform.Conflict("只有仅登记应用可以申请升级为 SSO")
+		}
+	case "change":
+		if app.Status != "published" && app.Status != "maintenance" {
+			return nil, platform.Conflict("只有已发布或维护中的应用可以提交变更申请")
 		}
 	default:
 		return nil, platform.Validation("不支持的申请类型")
@@ -123,12 +135,27 @@ func (s *Service) SubmitApp(ctx context.Context, actor *platform.AuthUser, appID
 		in.TemplateVersion = s.settings.GetString(ctx, "template.version")
 	}
 
-	snapshot, _ := json.Marshal(map[string]any{
+	var cleanedChanges *AppChanges
+	var diffs []FieldDiff
+	if in.ActionType == "change" {
+		var cerr error
+		cleanedChanges, diffs, cerr = s.buildChangeDiff(ctx, app, in.Changes)
+		if cerr != nil {
+			return nil, cerr
+		}
+	}
+
+	snap := map[string]any{
 		"app":                app,
 		"redirectUris":       in.RedirectURIs,
 		"logoutUris":         in.LogoutURIs,
 		"listedAcknowledged": in.ListedAcknowledged,
-	})
+	}
+	if in.ActionType == "change" {
+		snap["changes"] = cleanedChanges
+		snap["diffs"] = diffs
+	}
+	snapshot, _ := json.Marshal(snap)
 
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -386,6 +413,19 @@ func (s *Service) DecideReview(ctx context.Context, actor *platform.AuthUser, re
 				return nil, err
 			}
 			res.ClientID, res.ClientSecret, res.GeneratedClient = clientID, secret, created
+		case "change":
+			if appStatus != "published" && appStatus != "maintenance" {
+				return nil, platform.Conflict("应用当前状态不允许应用变更")
+			}
+			var snap struct {
+				Changes *AppChanges `json:"changes"`
+			}
+			if err := json.Unmarshal(snapshotRaw, &snap); err != nil || snap.Changes == nil {
+				return nil, platform.Validation("变更申请快照无效")
+			}
+			if err := s.applyChangesTx(ctx, tx, appID, snap.Changes); err != nil {
+				return nil, err
+			}
 		}
 		if _, err := tx.Exec(ctx, `UPDATE app_reviews SET status='approved', reviewer_id=$2, decision_comment=$3, listed_expires_at_after=$4, decided_at=now() WHERE review_id=$1`,
 			reviewID, actor.ID, nullIfEmpty(in.Comment), expiresAt); err != nil {
