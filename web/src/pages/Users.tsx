@@ -1,28 +1,64 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, downloadFile, IDENTITY_LABEL, ROLE_LABEL, fmtTime } from '../api';
 import { useAuth } from '../auth';
+import { FileButton, useUI } from '../ui';
 
 const emptyForm = {
   username: '', password: '', displayName: '', identityType: 'staff', email: '', mobile: '',
   employeeNo: '', studentNo: '', deptId: '', title: '', grade: '', major: '', classId: '',
 };
 
+function RoleAdder({ roles, onAdd, disabled }: { roles: string[]; onAdd: (role: string) => void; disabled?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState('');
+  const options = [
+    { key: 'platform_admin', label: '平台管理员' },
+    { key: 'auditor', label: '审计员' },
+  ].filter((o) => !roles.includes(o.key));
+  if (options.length === 0) return null;
+  if (!open) {
+    return (
+      <button type="button" className="role-add" disabled={disabled} onClick={() => setOpen(true)}>＋ 角色</button>
+    );
+  }
+  return (
+    <select
+      className="mini-select"
+      aria-label="追加角色"
+      value={v}
+      autoFocus
+      disabled={disabled}
+      onBlur={() => { if (!v) setOpen(false); }}
+      onChange={(e) => {
+        const val = e.target.value;
+        setV(val);
+        if (val) { onAdd(val); setOpen(false); }
+      }}
+    >
+      <option value="">选择角色…</option>
+      {options.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+    </select>
+  );
+}
+
 export default function Users() {
   const { me } = useAuth();
+  const { toast, confirm, prompt } = useUI();
   const [q, setQ] = useState('');
   const [items, setItems] = useState<any[]>([]);
   const [depts, setDepts] = useState<any[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
-  const [msg, setMsg] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState<any>(emptyForm);
   const [roles, setRoles] = useState<string[]>([]);
   const [importRes, setImportRes] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setErr('');
     try {
       const r = await api(`/users?pageSize=100&q=${encodeURIComponent(q)}`);
       setItems(r.items);
@@ -38,7 +74,8 @@ export default function Users() {
   const set = (k: string, v: any) => setForm((f: any) => ({ ...f, [k]: v }));
 
   const create = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr(''); setMsg('');
+    e.preventDefault();
+    setBusy(true);
     try {
       await api('/users', {
         body: {
@@ -49,43 +86,66 @@ export default function Users() {
           roles,
         },
       });
-      setMsg('用户已创建。'); setForm(emptyForm); setRoles([]); setShowCreate(false); load();
-    } catch (e: any) { setErr(e.message); }
+      toast('用户已创建。', 'success');
+      setForm(emptyForm); setRoles([]); setShowCreate(false); load();
+    } catch (e: any) { toast(e.message || '创建失败', 'error'); } finally { setBusy(false); }
   };
 
   const toggleStatus = async (u: any) => {
     const target = u.status === 'active' ? 'disabled' : 'active';
-    if (!confirm(`确定${target === 'disabled' ? '禁用' : '启用'}「${u.displayName}」？`)) return;
-    setErr(''); setMsg('');
-    try { await api(`/users/${u.id}/status`, { body: { status: target } }); setMsg('状态已更新。'); load(); } catch (e: any) { setErr(e.message); }
+    const ok = await confirm({
+      title: `${target === 'disabled' ? '禁用' : '启用'}用户`,
+      message: target === 'disabled'
+        ? `禁用「${u.displayName}」后，其现有会话与已签发的 OIDC 令牌将立即失效，且无法重新登录。`
+        : `确定恢复「${u.displayName}」的正常登录？`,
+      confirmText: target === 'disabled' ? '禁用' : '启用',
+      danger: target === 'disabled',
+    });
+    if (!ok) return;
+    try {
+      await api(`/users/${u.id}/status`, { body: { status: target } });
+      toast('状态已更新。', 'success');
+      load();
+    } catch (e: any) { toast(e.message || '操作失败', 'error'); }
   };
 
   const resetPwd = async (u: any) => {
-    const pwd = prompt(`为「${u.displayName}」设置新密码（至少 8 位）：`);
+    const pwd = await prompt({
+      title: `重置「${u.displayName}」的密码`,
+      message: '重置后该用户现有会话将立即失效，需要用新密码重新登录。',
+      label: '新密码（至少 8 位）',
+      inputType: 'password',
+      placeholder: '请输入新密码',
+      minLength: 8,
+      confirmText: '重置密码',
+    });
     if (!pwd) return;
-    try { await api(`/users/${u.id}/password`, { body: { password: pwd } }); setMsg('密码已重置，该用户现有会话已失效。'); } catch (e: any) { setErr(e.message); }
+    try {
+      await api(`/users/${u.id}/password`, { body: { password: pwd } });
+      toast('密码已重置，该用户现有会话已失效。', 'success');
+    } catch (e: any) { toast(e.message || '重置失败', 'error'); }
   };
 
   const toggleRole = async (u: any, role: string) => {
     const cur: string[] = (u.roles || []).filter((r: string) => r !== 'user');
     const next = cur.includes(role) ? cur.filter((r) => r !== role) : [...cur, role];
-    setErr(''); setMsg('');
-    try { await api(`/users/${u.id}/roles`, { method: 'PUT', body: { roles: ['user', ...next] } }); setMsg('角色已更新。'); load(); } catch (e: any) { setErr(e.message); }
+    try {
+      await api(`/users/${u.id}/roles`, { method: 'PUT', body: { roles: ['user', ...next] } });
+      toast('角色已更新。', 'success');
+      load();
+    } catch (e: any) { toast(e.message || '角色更新失败', 'error'); }
   };
 
-  const doImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
+  const doImport = async (f: File) => {
     const fd = new FormData(); fd.append('file', f);
-    setErr(''); setMsg(''); setImportRes(null);
+    setImportRes(null);
     try {
       const res = await api('/users/import', { form: fd });
-      setImportRes(res); setMsg(`导入完成：共 ${res.total} 行，成功 ${res.created} 行，失败 ${res.failed.length} 行。`); load();
-    } catch (e: any) { setErr(e.message); }
-    e.target.value = '';
+      setImportRes(res);
+      toast(`导入完成：共 ${res.total} 行，成功 ${res.created} 行，失败 ${res.failed.length} 行。`, res.failed.length ? 'info' : 'success');
+      load();
+    } catch (e: any) { toast(e.message || '导入失败', 'error'); }
   };
-
-  const studentClasses = classes;
 
   return (
     <div>
@@ -94,16 +154,15 @@ export default function Users() {
           <h1>用户管理</h1>
           <p className="muted">维护教职工与学生账号、角色与状态；支持 CSV / XLSX 批量导入（首次导入的密码为空时将生成随机密码，请导入后重置）。</p>
         </div>
-        <div className="detail-actions">
-          {me?.isAdmin && <button className="btn btn-primary" onClick={() => setShowCreate(!showCreate)}>{showCreate ? '收起表单' : '＋ 新建用户'}</button>}
-        </div>
+        {me?.isAdmin && (
+          <button className="btn btn-primary" onClick={() => setShowCreate(!showCreate)}>{showCreate ? '收起表单' : '＋ 新建用户'}</button>
+        )}
       </div>
       {err && <div className="alert alert-error">{err}</div>}
-      {msg && <div className="alert alert-ok">{msg}</div>}
 
       {showCreate && (
         <form className="card form form-grid" onSubmit={create}>
-          <h2 className="span-2">新建用户</h2>
+          <h2 className="span-2" style={{ margin: 0 }}>新建用户</h2>
           <label>登录账号 <span className="req">*</span><input value={form.username} onChange={(e) => set('username', e.target.value)} required placeholder="字母数字._-" /></label>
           <label>初始密码 <span className="req">*</span><input value={form.password} onChange={(e) => set('password', e.target.value)} required placeholder="至少 8 位" /></label>
           <label>姓名 <span className="req">*</span><input value={form.displayName} onChange={(e) => set('displayName', e.target.value)} required /></label>
@@ -131,7 +190,7 @@ export default function Users() {
               <label>班级
                 <select value={form.classId} onChange={(e) => set('classId', e.target.value)}>
                   <option value="">暂不指定</option>
-                  {studentClasses.map((c) => <option key={c.id} value={c.id}>{c.collegeName} · {c.grade}级 {c.major} {c.name}</option>)}
+                  {classes.map((c) => <option key={c.id} value={c.id}>{c.collegeName} · {c.grade}级 {c.major} {c.name}</option>)}
                 </select>
               </label>
             </>
@@ -146,7 +205,10 @@ export default function Users() {
               <label className="checkbox"><input type="checkbox" checked={roles.includes('auditor')} onChange={(e) => setRoles(e.target.checked ? [...roles, 'auditor'] : roles.filter((r) => r !== 'auditor'))} /> 审计员</label>
             </div>
           </div>
-          <div className="form-actions span-2"><button className="btn btn-primary" type="submit">创建用户</button><button className="btn" type="button" onClick={() => setShowCreate(false)}>取消</button></div>
+          <div className="form-actions span-2">
+            <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? '创建中…' : '创建用户'}</button>
+            <button className="btn" type="button" onClick={() => setShowCreate(false)}>取消</button>
+          </div>
         </form>
       )}
 
@@ -155,14 +217,18 @@ export default function Users() {
         <div className="action-row">
           <a className="btn btn-sm" href="#" onClick={(e) => { e.preventDefault(); downloadFile('/users/import-template?type=student'); }}>下载学生导入模板</a>
           <a className="btn btn-sm" href="#" onClick={(e) => { e.preventDefault(); downloadFile('/users/import-template?type=staff'); }}>下载教职工导入模板</a>
-          <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
+          <FileButton
+            accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            onFile={doImport}
+          >
             选择 CSV / XLSX 文件导入
-            <input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style={{ display: 'none' }} onChange={doImport} />
-          </label>
+          </FileButton>
         </div>
-        <p className="muted small">支持 CSV（UTF-8 编码）与 XLSX（读取首个工作表），需含表头；列：username, display_name, identity_type, employee_no/student_no, email, dept, title, education_level, grade, major, class_name, password（可选）。学生学号必填、班级不存在时自动创建；单次最多 2,000 行、10MB。</p>
+        <p className="hint" style={{ marginTop: 10 }}>
+          支持 CSV（UTF-8 编码）与 XLSX（读取首个工作表），需含表头；列：username, display_name, identity_type, employee_no/student_no, email, dept, title, education_level, grade, major, class_name, password（可选）。学生学号必填、班级不存在时自动创建；单次最多 2,000 行、10MB。
+        </p>
         {importRes && importRes.failed?.length > 0 && (
-          <div className="table-wrap">
+          <div className="table-wrap" style={{ marginTop: 12 }}>
             <table className="table table-sm">
               <thead><tr><th>行号</th><th>标识</th><th>失败原因</th></tr></thead>
               <tbody>{importRes.failed.map((f: any, i: number) => <tr key={i}><td>{f.row}</td><td>{f.identifier || '—'}</td><td>{f.message}</td></tr>)}</tbody>
@@ -184,18 +250,30 @@ export default function Users() {
                   <td><strong>{u.displayName}</strong><div className="muted small">{u.username}{u.employeeNo ? ` · 工号 ${u.employeeNo}` : ''}{u.studentNo ? ` · 学号 ${u.studentNo}` : ''}</div></td>
                   <td>{IDENTITY_LABEL[u.identityType] || u.identityType}{(u.grade || u.major || u.className) ? <div className="muted small">{[u.grade ? u.grade + '级' : '', u.major, u.className].filter(Boolean).join(' · ')}</div> : null}</td>
                   <td>{u.deptName}</td>
-                  <td>{(u.roles || []).map((r: string) => (
-                    <button key={r} className={`chip chip-role ${me?.isAdmin && r !== 'user' ? 'clickable' : ''}`} title={me?.isAdmin && r !== 'user' ? '点击移除该角色' : ''}
-                      onClick={() => me?.isAdmin && r !== 'user' && toggleRole(u, r)}>{ROLE_LABEL[r] || r}</button>
-                  ))}
-                    {me?.isAdmin && !(u.roles || []).includes('platform_admin') && <button className="btn btn-ghost btn-sm" onClick={() => toggleRole(u, 'platform_admin')}>+管理员</button>}
-                    {me?.isAdmin && !(u.roles || []).includes('auditor') && <button className="btn btn-ghost btn-sm" onClick={() => toggleRole(u, 'auditor')}>+审计员</button>}
+                  <td>
+                    <div className="role-chips">
+                      {(u.roles || []).map((r: string) => (
+                        r === 'user'
+                          ? <span key={r} className="chip">普通用户</span>
+                          : (
+                            <span key={r} className={`chip ${r === 'platform_admin' ? 'chip-blue' : ''}`}>
+                              {ROLE_LABEL[r] || r}
+                              {me?.isAdmin && (
+                                <button type="button" className="chip-x" title="移除该角色" aria-label={`移除${ROLE_LABEL[r] || r}角色`} onClick={() => toggleRole(u, r)}>×</button>
+                              )}
+                            </span>
+                          )
+                      ))}
+                      {me?.isAdmin && <RoleAdder roles={u.roles || []} disabled={busy} onAdd={(r) => toggleRole(u, r)} />}
+                    </div>
                   </td>
                   <td><span className={`badge badge-${u.status === 'active' ? 'green' : 'red'}`}>{u.status === 'active' ? '正常' : u.status === 'disabled' ? '已禁用' : u.status}</span></td>
                   <td className="muted small">{fmtTime(u.lastLoginAt)}</td>
-                  <td className="actions">
-                    {me?.isAdmin && <button className="btn btn-sm" onClick={() => toggleStatus(u)}>{u.status === 'active' ? '禁用' : '启用'}</button>}
-                    {me?.isAdmin && <button className="btn btn-sm" onClick={() => resetPwd(u)}>重置密码</button>}
+                  <td>
+                    <div className="cell-actions">
+                      {me?.isAdmin && <button className="btn btn-sm" onClick={() => toggleStatus(u)}>{u.status === 'active' ? '禁用' : '启用'}</button>}
+                      {me?.isAdmin && <button className="btn btn-sm" onClick={() => resetPwd(u)}>重置密码</button>}
+                    </div>
                   </td>
                 </tr>
               ))}

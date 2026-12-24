@@ -1,6 +1,11 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, Link, useLocation, useNavigate, NavLink } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth';
+import { UIProvider } from './ui';
+import {
+  IconGrid, IconStack, IconClipboard, IconCube, IconUsers, IconBuilding,
+  IconSettings, IconFileText, IconLogout, IconMenu, IconX,
+} from './icons';
 import Login from './pages/Login';
 import Board from './pages/Board';
 import AppDetail from './pages/AppDetail';
@@ -16,44 +21,122 @@ import Org from './pages/Org';
 import Settings from './pages/Settings';
 import Audit from './pages/Audit';
 
+type NavItem = { to: string; label: string; icon: React.ReactNode; end?: boolean };
+
 function Layout() {
   const { me, site, logout } = useAuth();
   const nav = useNavigate();
-  const isStaff = me?.isAdmin || me?.isAuditor;
+  const loc = useLocation();
+  const [drawer, setDrawer] = useState(false);
+
+  const isStaff = !!(me?.isAdmin || me?.isAuditor);
+  const isAdmin = !!me?.isAdmin;
+
+  useEffect(() => { setDrawer(false); }, [loc.pathname]);
+
+  const portalItems: NavItem[] = [
+    { to: '/', label: '应用看板', icon: <IconGrid />, end: true },
+    { to: '/my-apps', label: '我的应用', icon: <IconStack /> },
+  ];
+  const manageItems: NavItem[] = isStaff ? [
+    { to: '/admin/reviews', label: '申请审核', icon: <IconClipboard /> },
+    { to: '/admin/apps', label: '应用管理', icon: <IconCube /> },
+    { to: '/admin/users', label: '用户管理', icon: <IconUsers /> },
+    { to: '/admin/org', label: '组织与班级', icon: <IconBuilding /> },
+  ] : [];
+  const systemItems: NavItem[] = isStaff ? [
+    ...(isAdmin ? [{ to: '/admin/settings', label: '系统设置', icon: <IconSettings /> }] : []),
+    { to: '/admin/audit', label: '审计日志', icon: <IconFileText /> },
+  ] : [];
+
+  const renderItems = (items: NavItem[]) => items.map((it) => (
+    <NavLink
+      key={it.to}
+      to={it.to}
+      end={it.end}
+      className={({ isActive }) => `side-link${isActive ? ' active' : ''}`}
+    >
+      <span className="side-icon">{it.icon}</span>
+      <span>{it.label}</span>
+    </NavLink>
+  ));
+
+  const roleLabel = isAdmin ? '平台管理员' : me?.isAuditor ? '审计员' : '普通用户';
+  const displayName = me?.user?.displayName || me?.user?.username || '未登录';
+  const initial = displayName.slice(0, 1).toUpperCase();
+
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <Link to="/" className="brand">
-          {site.logo ? <img src={site.logo} alt="" className="brand-logo" /> : <span className="brand-mark">VA</span>}
-          <span className="brand-name">{site.siteName || 'VibeAtrium'}</span>
-        </Link>
-        <nav className="nav">
-          <NavLink to="/" end>看板</NavLink>
-          <NavLink to="/my-apps">我的应用</NavLink>
-          {isStaff && <NavLink to="/admin/reviews">审核</NavLink>}
-          {isStaff && <NavLink to="/admin/apps">应用管理</NavLink>}
-          {isStaff && <NavLink to="/admin/users">用户</NavLink>}
-          {isStaff && <NavLink to="/admin/org">组织</NavLink>}
-          {me?.isAdmin && <NavLink to="/admin/settings">设置</NavLink>}
-          {isStaff && <NavLink to="/admin/audit">审计</NavLink>}
-        </nav>
-        <div className="topbar-right">
-          {me && (
-            <>
-              <span className="user-chip" title={me.user.deptName}>
-                {me.user.displayName}
-                {me.isAdmin && <em>管理员</em>}
-                {!me.isAdmin && me.isAuditor && <em>审计员</em>}
-              </span>
-              <button className="btn btn-ghost btn-sm" onClick={async () => { await logout(); nav('/login'); }}>退出</button>
-            </>
-          )}
+      <aside className={`sidebar${drawer ? ' open' : ''}`} aria-label="主导航">
+        <div className="side-brand-row">
+          <Link to="/" className="side-brand">
+            {site.logo
+              ? <img src={site.logo} alt="" className="brand-logo" />
+              : <span className="brand-mark">VA</span>}
+            <span className="side-brand-text">
+              <span className="side-brand-name">{site.siteName || 'VibeAtrium'}</span>
+              <span className="side-brand-sub">统一应用门户</span>
+            </span>
+          </Link>
+          <button type="button" className="icon-btn side-close" aria-label="关闭导航" onClick={() => setDrawer(false)}>
+            <IconX size={18} />
+          </button>
         </div>
-      </header>
-      <main className="container">
-        <Outlet />
-      </main>
-      <footer className="footer">VibeAtrium · 内部自建应用统一门户</footer>
+
+        <nav className="side-nav">
+          <div className="nav-group">
+            <div className="nav-group-title">工作台</div>
+            {renderItems(portalItems)}
+          </div>
+          {manageItems.length > 0 && (
+            <div className="nav-group">
+              <div className="nav-group-title">管理{!isAdmin ? ' · 只读' : ''}</div>
+              {renderItems(manageItems)}
+            </div>
+          )}
+          {systemItems.length > 0 && (
+            <div className="nav-group">
+              <div className="nav-group-title">系统</div>
+              {renderItems(systemItems)}
+            </div>
+          )}
+        </nav>
+
+        {me && (
+          <div className="side-foot">
+            <div className="side-user">
+              <span className="avatar" aria-hidden="true">{initial}</span>
+              <span className="side-user-meta">
+                <span className="side-user-name" title={displayName}>{displayName}</span>
+                <span className="side-user-role">{roleLabel}{me.user?.deptName ? ` · ${me.user.deptName}` : ''}</span>
+              </span>
+              <button
+                type="button"
+                className="icon-btn"
+                title="退出登录"
+                aria-label="退出登录"
+                onClick={async () => { await logout(); nav('/login'); }}
+              >
+                <IconLogout size={17} />
+              </button>
+            </div>
+          </div>
+        )}
+      </aside>
+
+      {drawer && <div className="side-scrim" onClick={() => setDrawer(false)} />}
+
+      <div className="main-col">
+        <header className="mobile-bar">
+          <button type="button" className="icon-btn" aria-label="打开导航" onClick={() => setDrawer(true)}>
+            <IconMenu size={20} />
+          </button>
+          <Link to="/" className="mobile-brand">{site.siteName || 'VibeAtrium'}</Link>
+        </header>
+        <main className="page">
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }
@@ -71,29 +154,31 @@ function RequireAuth({ children, roles }: { children: React.ReactElement; roles?
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route element={<RequireAuth><Layout /></RequireAuth>}>
-            <Route path="/" element={<Board />} />
-            <Route path="/apps/:id" element={<AppDetail />} />
-            <Route path="/my-apps" element={<MyApps />} />
-            <Route path="/my-apps/new" element={<AppForm />} />
-            <Route path="/my-apps/:id/edit" element={<AppForm />} />
-            <Route path="/my-apps/:id/change" element={<AppChange />} />
-            <Route path="/my-apps/:id" element={<AppManage />} />
-            <Route path="/admin/reviews" element={<RequireAuth roles={['platform_admin', 'auditor']}><ReviewList /></RequireAuth>} />
-            <Route path="/admin/reviews/:id" element={<RequireAuth roles={['platform_admin', 'auditor']}><ReviewDetail /></RequireAuth>} />
-            <Route path="/admin/apps" element={<RequireAuth roles={['platform_admin', 'auditor']}><AdminApps /></RequireAuth>} />
-            <Route path="/admin/users" element={<RequireAuth roles={['platform_admin', 'auditor']}><Users /></RequireAuth>} />
-            <Route path="/admin/org" element={<RequireAuth roles={['platform_admin', 'auditor']}><Org /></RequireAuth>} />
-            <Route path="/admin/settings" element={<RequireAuth roles={['platform_admin']}><Settings /></RequireAuth>} />
-            <Route path="/admin/audit" element={<RequireAuth roles={['platform_admin', 'auditor']}><Audit /></RequireAuth>} />
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </AuthProvider>
-    </BrowserRouter>
+    <UIProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route element={<RequireAuth><Layout /></RequireAuth>}>
+              <Route path="/" element={<Board />} />
+              <Route path="/apps/:id" element={<AppDetail />} />
+              <Route path="/my-apps" element={<MyApps />} />
+              <Route path="/my-apps/new" element={<AppForm />} />
+              <Route path="/my-apps/:id/edit" element={<AppForm />} />
+              <Route path="/my-apps/:id/change" element={<AppChange />} />
+              <Route path="/my-apps/:id" element={<AppManage />} />
+              <Route path="/admin/reviews" element={<RequireAuth roles={['platform_admin', 'auditor']}><ReviewList /></RequireAuth>} />
+              <Route path="/admin/reviews/:id" element={<RequireAuth roles={['platform_admin', 'auditor']}><ReviewDetail /></RequireAuth>} />
+              <Route path="/admin/apps" element={<RequireAuth roles={['platform_admin', 'auditor']}><AdminApps /></RequireAuth>} />
+              <Route path="/admin/users" element={<RequireAuth roles={['platform_admin', 'auditor']}><Users /></RequireAuth>} />
+              <Route path="/admin/org" element={<RequireAuth roles={['platform_admin', 'auditor']}><Org /></RequireAuth>} />
+              <Route path="/admin/settings" element={<RequireAuth roles={['platform_admin']}><Settings /></RequireAuth>} />
+              <Route path="/admin/audit" element={<RequireAuth roles={['platform_admin', 'auditor']}><Audit /></RequireAuth>} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </AuthProvider>
+      </BrowserRouter>
+    </UIProvider>
   );
 }

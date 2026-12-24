@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, downloadFile, AUTH_MODE_LABEL, STATUS_LABEL, fmtTime } from '../api';
+import { FileButton, useUI } from '../ui';
 
 function lines(s: string): string[] {
   return s.split(/\n+/).map((x) => x.trim()).filter(Boolean);
@@ -8,10 +9,10 @@ function lines(s: string): string[] {
 
 export default function AppManage() {
   const { id } = useParams();
+  const { toast, confirm } = useUI();
   const [app, setApp] = useState<any>(null);
   const [atts, setAtts] = useState<any[]>([]);
-  const [err, setErr] = useState('');
-  const [msg, setMsg] = useState('');
+  const [loadErr, setLoadErr] = useState('');
   const [panel, setPanel] = useState<'none' | 'new' | 'to_sso'>('none');
   const [ack, setAck] = useState(false);
   const [redirectText, setRedirectText] = useState('');
@@ -31,25 +32,26 @@ export default function AppManage() {
         const c = await api(`/apps/${id}/credentials`);
         setCredInfo(c);
         if (r.app.redirectUris?.length && !redirectText) setRedirectText(r.app.redirectUris.join('\n'));
-      } catch { /* ignore */ }
-    } catch (e: any) { setErr(e.message); }
+      } catch { /* 仅登记应用没有客户端凭证 */ }
+    } catch (e: any) { setLoadErr(e.message); }
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
 
   const run = async (fn: () => Promise<any>, okMsg: string) => {
-    setErr(''); setMsg(''); setBusy(true);
+    setBusy(true);
     try {
       const res = await fn();
-      if (okMsg) setMsg(okMsg);
+      if (okMsg) toast(okMsg, 'success');
       await load();
       return res;
     } catch (e: any) {
-      setErr(e.message);
+      toast(e.message || '操作失败', 'error');
+      return undefined;
     } finally { setBusy(false); }
   };
 
-  if (err && !app) return <div className="empty-state"><h3>无法访问</h3><p>{err}</p></div>;
+  if (loadErr && !app) return <div className="empty-state"><h3>无法访问</h3><p>{loadErr}</p></div>;
   if (!app) return <div className="loading">加载中…</div>;
 
   const submit = (actionType: string, extra: any = {}) =>
@@ -57,30 +59,33 @@ export default function AppManage() {
 
   const doSubmitNew = async () => {
     if (app.authMode === 'listed') {
-      await submit('new', { listedAcknowledged: ack });
-      setPanel('none');
+      const res = await submit('new', { listedAcknowledged: ack });
+      if (res !== undefined) setPanel('none');
     } else {
-      await submit('new', { redirectUris: lines(redirectText), logoutUris: lines(logoutText) });
-      setPanel('none');
+      const res = await submit('new', { redirectUris: lines(redirectText), logoutUris: lines(logoutText) });
+      if (res !== undefined) setPanel('none');
     }
   };
 
   const doToSso = async () => {
-    await submit('to_sso', { redirectUris: lines(redirectText), logoutUris: lines(logoutText) });
-    setPanel('none');
+    const res = await submit('to_sso', { redirectUris: lines(redirectText), logoutUris: lines(logoutText) });
+    if (res !== undefined) setPanel('none');
   };
 
-  const upload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
+  const uploadFile = async (f: File) => {
     const fd = new FormData();
     fd.append('file', f);
     await run(() => api(`/apps/${id}/attachments`, { form: fd }), '附件已上传。');
-    e.target.value = '';
   };
 
   const resetCred = async () => {
-    if (!confirm('重置后旧密钥立即失效，确定继续？')) return;
+    const ok = await confirm({
+      title: '重置 Client Secret',
+      message: '重置后旧密钥立即失效，仍在使用旧密钥的应用将无法刷新令牌，需要更新配置。',
+      confirmText: '重置密钥',
+      danger: true,
+    });
+    if (!ok) return;
     await run(async () => {
       const res = await api(`/apps/${id}/credentials/reset`, { method: 'POST', body: {} });
       setSecret(res);
@@ -114,9 +119,6 @@ export default function AppManage() {
         </div>
       </div>
 
-      {err && <div className="alert alert-error">{err}</div>}
-      {msg && <div className="alert alert-ok">{msg}</div>}
-
       {app.status === 'rejected' && <div className="alert alert-warn">申请已被驳回：请根据审核意见修改后重新提交。</div>}
       {app.status === 'expired' && <div className="alert alert-warn">临时入口已过期并已从看板下线。请申请续期或升级为 SSO 接入。</div>}
       {app.status === 'pending' && <div className="alert alert-info">申请已提交，等待管理员审核。审核结果会在此页更新。</div>}
@@ -126,38 +128,38 @@ export default function AppManage() {
         <div className="stack">
           <section className="card">
             <h2>下一步操作</h2>
-            {(editable) && (
-              <div className="action-row">
-                <button className="btn btn-primary" disabled={busy} onClick={() => { setAck(false); setPanel(panel === 'new' ? 'none' : 'new'); }}>
-                  提交审核（{isListed ? '仅登记' : 'SSO'}）
-                </button>
-                <span className="muted small">提交后状态变为待审核，由信息部门管理员审核。</span>
+            {editable && (
+              <div className="action-block">
+                <div className="action-row">
+                  <button className="btn btn-primary" disabled={busy} onClick={() => { setAck(false); setPanel(panel === 'new' ? 'none' : 'new'); }}>
+                    提交审核（{isListed ? '仅登记' : 'SSO'}）
+                  </button>
+                </div>
+                <p className="hint">提交后状态变为待审核，由信息部门管理员审核。</p>
               </div>
             )}
-            {isListed && app.status === 'published' && !app.pendingReviewId && (
-              <div className="action-row">
-                <button className="btn btn-primary" disabled={busy} onClick={() => submit('renew')}>申请续期</button>
-                <button className="btn" disabled={busy} onClick={() => setPanel(panel === 'to_sso' ? 'none' : 'to_sso')}>升级为 SSO</button>
-                <Link className="btn" to={`/my-apps/${id}/change`}>申请变更</Link>
-              </div>
-            )}
-            {isListed && app.status === 'expired' && !app.pendingReviewId && (
-              <div className="action-row">
-                <button className="btn btn-primary" disabled={busy} onClick={() => submit('renew')}>申请续期</button>
-                <button className="btn" disabled={busy} onClick={() => setPanel(panel === 'to_sso' ? 'none' : 'to_sso')}>升级为 SSO</button>
-                <Link className="btn" to={`/my-apps/${id}/change`}>申请变更</Link>
+            {isListed && (app.status === 'published' || app.status === 'expired') && !app.pendingReviewId && (
+              <div className="action-block">
+                <div className="action-row">
+                  <button className="btn btn-primary" disabled={busy} onClick={() => submit('renew')}>申请续期</button>
+                  <button className="btn" disabled={busy} onClick={() => setPanel(panel === 'to_sso' ? 'none' : 'to_sso')}>升级为 SSO</button>
+                  <Link className="btn" to={`/my-apps/${id}/change`}>申请变更</Link>
+                </div>
+                <p className="hint">续期需重新审核；升级为 SSO 后不再受临时有效期限制，一次改造长期有效。</p>
               </div>
             )}
             {!isListed && (app.status === 'published' || app.status === 'maintenance') && !app.pendingReviewId && (
-              <div className="action-row">
-                <Link className="btn" to={`/my-apps/${id}/change`}>申请变更</Link>
-                <span className="muted small">修改名称、入口 URL、简介、部门等信息需提交变更审核。</span>
+              <div className="action-block">
+                <div className="action-row">
+                  <Link className="btn" to={`/my-apps/${id}/change`}>申请变更</Link>
+                </div>
+                <p className="hint">修改名称、入口 URL、简介、部门等信息需提交变更审核。</p>
               </div>
             )}
             {app.status === 'maintenance' && <p className="muted">应用处于维护中，由管理员恢复上线。</p>}
             {app.status === 'offline' && <p className="muted">应用已下线，如需恢复请联系管理员。</p>}
             {app.status === 'archived' && <p className="muted">应用已归档，不可再操作。</p>}
-            {app.status === 'published' && !isListed && <p className="muted">SSO 应用已发布。如需更新回调地址，请在下方「凭证与回调」中修改。</p>}
+            {app.status === 'published' && !isListed && <p className="muted">SSO 应用已发布。如需更新回调地址，请在右侧「凭证与回调」中修改。</p>}
 
             {panel === 'new' && isListed && (
               <div className="panel">
@@ -168,7 +170,11 @@ export default function AppManage() {
                   <li>用户被禁用时，平台无法联动应用内的登录态。</li>
                   <li>推荐改造成 OIDC / SSO 接入，一次改造长期有效，后续不再需要续期。</li>
                 </ul>
-                <p><a className="link" href="#" onClick={(e) => { e.preventDefault(); downloadFile('/settings/template'); }}>下载《VibeAtrium 应用接入申请表》模板</a>　<Link className="link" to={`/apps/${id}`}>查看接入说明</Link></p>
+                <p style={{ margin: 0 }}>
+                  <a className="link" href="#" onClick={(e) => { e.preventDefault(); downloadFile('/settings/template'); }}>下载《VibeAtrium 应用接入申请表》模板</a>
+                  <span className="muted"> · </span>
+                  <Link className="link" to={`/apps/${id}`}>查看接入说明</Link>
+                </p>
                 <label className="checkbox"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> 我已知悉以上说明，仍以「仅登记」方式提交</label>
                 <div className="form-actions">
                   <button className="btn btn-primary" disabled={!ack || busy} onClick={doSubmitNew}>知悉并提交</button>
@@ -194,7 +200,7 @@ export default function AppManage() {
             {panel === 'to_sso' && (
               <div className="panel">
                 <h3>升级为 SSO 接入</h3>
-                <p className="muted small">审核通过后将生成客户端凭证并取消临时有效期；应用需按 OIDC 规范完成接入改造。</p>
+                <p className="muted small" style={{ margin: 0 }}>审核通过后将生成客户端凭证并取消临时有效期；应用需按 OIDC 规范完成接入改造。</p>
                 <label>登录回调地址（每行一个）
                   <textarea rows={3} value={redirectText} onChange={(e) => setRedirectText(e.target.value)} placeholder="https://app.example.edu.cn/oauth2/callback" />
                 </label>
@@ -214,18 +220,21 @@ export default function AppManage() {
             <p className="muted small">上传完成线下两级会签并签字盖章的《应用接入申请表》扫描件（PDF / JPG / PNG，最多 5 个、单个不超过 10MB）。</p>
             <div className="action-row">
               <a className="btn btn-sm" href="#" onClick={(e) => { e.preventDefault(); downloadFile('/settings/template'); }}>下载申请表模板</a>
-              <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
+              <FileButton
+                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                disabled={busy}
+                onFile={uploadFile}
+              >
                 上传附件
-                <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" style={{ display: 'none' }} onChange={upload} />
-              </label>
+              </FileButton>
             </div>
-            {atts.length === 0 ? <p className="muted">暂无附件</p> : (
+            {atts.length === 0 ? <p className="muted" style={{ marginTop: 10, marginBottom: 0 }}>暂无附件</p> : (
               <ul className="file-list">
                 {atts.map((f) => (
                   <li key={f.id}>
                     <a className="link" href="#" onClick={(e) => { e.preventDefault(); downloadFile(`/attachments/${f.id}/download`); }}>{f.fileName}</a>
                     <span className="muted small">{(f.sizeBytes / 1024).toFixed(1)} KB · {fmtTime(f.createdAt)}{f.reviewId ? ' · 已随申请提交' : ' · 待提交'}</span>
-                    {!f.reviewId && <button className="btn btn-ghost btn-sm" onClick={() => run(() => api(`/apps/${id}/attachments/${f.id}`, { method: 'DELETE' }), '附件已删除。')}>删除</button>}
+                    {!f.reviewId && <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => run(() => api(`/apps/${id}/attachments/${f.id}`, { method: 'DELETE' }), '附件已删除。')}>删除</button>}
                   </li>
                 ))}
               </ul>
@@ -253,7 +262,7 @@ export default function AppManage() {
                 <div><dt>Issuer</dt><dd className="mono">{location.origin}</dd></div>
               </dl>
               {secret && (
-                <div className="alert alert-warn">
+                <div className="alert alert-warn" style={{ marginTop: 12 }}>
                   <strong>请立即保存 Client Secret（仅显示一次）：</strong>
                   <div className="mono break">{secret.clientSecret}</div>
                   <div className="small">Client ID: {secret.clientId}</div>

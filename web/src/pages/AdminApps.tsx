@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, AUTH_MODE_LABEL, STATUS_LABEL, fmtTime } from '../api';
 import { useAuth } from '../auth';
+import { useUI } from '../ui';
 
 type Grant = { subjectType: string; subjectId: string | null };
 
 export default function AdminApps() {
   const { me } = useAuth();
+  const { toast, confirm } = useUI();
   const isAdmin = me?.isAdmin;
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
@@ -14,7 +16,6 @@ export default function AdminApps() {
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
-  const [msg, setMsg] = useState('');
 
   // grants editor
   const [gApp, setGApp] = useState<any>(null);
@@ -41,13 +42,19 @@ export default function AdminApps() {
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
 
   const changeStatus = async (a: any, target: string) => {
-    if (!confirm(`确定将「${a.name}」变更为「${STATUS_LABEL[target]}」？`)) return;
-    setErr(''); setMsg('');
+    const targetLabel = STATUS_LABEL[target] || target;
+    const ok = await confirm({
+      title: `变更应用状态为「${targetLabel}」`,
+      message: `确定将「${a.name}」的状态变更为「${targetLabel}」？该操作会立即生效并写入审计日志。`,
+      confirmText: `设为${targetLabel}`,
+      danger: target === 'offline' || target === 'archived',
+    });
+    if (!ok) return;
     try {
       await api(`/admin/apps/${a.id}/status`, { body: { status: target, reason: '管理员操作' } });
-      setMsg(`「${a.name}」已变更为「${STATUS_LABEL[target]}」。`);
+      toast(`「${a.name}」已变更为「${targetLabel}」。`, 'success');
       load();
-    } catch (e: any) { setErr(e.message); }
+    } catch (e: any) { toast(e.message || '状态变更失败', 'error'); }
   };
 
   const openGrants = async (a: any) => {
@@ -68,11 +75,11 @@ export default function AdminApps() {
 
   const saveGrants = async () => {
     if (!gApp) return;
-    setGErr(''); setMsg('');
+    setGErr('');
     try {
       const r = await api(`/admin/apps/${gApp.id}/grants`, { method: 'PUT', body: { grants } });
       setGrants(r.items.map((g: any) => ({ subjectType: g.subjectType, subjectId: g.subjectId })));
-      setMsg(`「${gApp.name}」的可见范围已更新。`);
+      toast(`「${gApp.name}」的可见范围已更新。`, 'success');
     } catch (e: any) { setGErr(e.message); }
   };
 
@@ -87,7 +94,6 @@ export default function AdminApps() {
         </div>
       </div>
       {err && <div className="alert alert-error">{err}</div>}
-      {msg && <div className="alert alert-ok">{msg}</div>}
 
       <div className="toolbar">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索名称 / slug / 简介" />
@@ -113,12 +119,14 @@ export default function AdminApps() {
                   </td>
                   <td className="small">{a.listedExpiresAt ? <span className={a.remainingDays != null && a.remainingDays <= 14 ? 'text-danger' : ''}>{fmtTime(a.listedExpiresAt)}（{a.remainingDays} 天）</span> : '—'}</td>
                   <td>{a.deptName}</td>
-                  <td className="actions">
-                    {isAdmin && a.status === 'published' && <button className="btn btn-sm" onClick={() => changeStatus(a, 'maintenance')}>维护</button>}
-                    {isAdmin && (a.status === 'published' || a.status === 'maintenance') && <button className="btn btn-sm" onClick={() => changeStatus(a, 'offline')}>下线</button>}
-                    {isAdmin && (a.status === 'maintenance' || a.status === 'offline') && <button className="btn btn-sm" onClick={() => changeStatus(a, 'published')}>恢复上线</button>}
-                    {isAdmin && a.status !== 'archived' && a.status !== 'pending' && <button className="btn btn-sm" onClick={() => changeStatus(a, 'archived')}>归档</button>}
-                    {isAdmin && <button className="btn btn-sm" onClick={() => openGrants(a)}>可见范围</button>}
+                  <td>
+                    <div className="cell-actions">
+                      {isAdmin && a.status === 'published' && <button className="btn btn-sm" onClick={() => changeStatus(a, 'maintenance')}>维护</button>}
+                      {isAdmin && (a.status === 'published' || a.status === 'maintenance') && <button className="btn btn-sm" onClick={() => changeStatus(a, 'offline')}>下线</button>}
+                      {isAdmin && (a.status === 'maintenance' || a.status === 'offline') && <button className="btn btn-sm" onClick={() => changeStatus(a, 'published')}>恢复上线</button>}
+                      {isAdmin && a.status !== 'archived' && a.status !== 'pending' && <button className="btn btn-sm" onClick={() => changeStatus(a, 'archived')}>归档</button>}
+                      {isAdmin && <button className="btn btn-sm" onClick={() => openGrants(a)}>可见范围</button>}
+                    </div>
                   </td>
                 </tr>
               ))}

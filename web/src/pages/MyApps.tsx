@@ -54,10 +54,12 @@ export default function MyApps() {
                     ) : '—'}
                   </td>
                   <td className="muted small">{fmtTime(a.updatedAt)}</td>
-                  <td className="actions">
-                    <Link className="btn btn-sm" to={`/my-apps/${a.id}`}>管理</Link>
-                    {(a.status === 'draft' || a.status === 'rejected') && <Link className="btn btn-sm" to={`/my-apps/${a.id}/edit`}>编辑</Link>}
-                    {(a.status === 'published' || a.status === 'maintenance') && !a.pendingReviewId && <Link className="btn btn-sm" to={`/my-apps/${a.id}/change`}>申请变更</Link>}
+                  <td>
+                    <div className="cell-actions">
+                      <Link className="btn btn-sm" to={`/my-apps/${a.id}`}>管理</Link>
+                      {(a.status === 'draft' || a.status === 'rejected') && <Link className="btn btn-sm" to={`/my-apps/${a.id}/edit`}>编辑</Link>}
+                      {(a.status === 'published' || a.status === 'maintenance') && !a.pendingReviewId && <Link className="btn btn-sm" to={`/my-apps/${a.id}/change`}>申请变更</Link>}
+                    </div>
                   </td>
                 </tr>
               ))}

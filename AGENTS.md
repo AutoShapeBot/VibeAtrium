@@ -101,6 +101,7 @@ go test ./...
 5. **不引魔法**：不用 ORM 隐式行为、不用反射 DI 框架；SQL 显式书写，必要处用 `sqlc` 生成（尚未引入）。
 6. **离线构建**：新增 Go 依赖后执行 `go mod tidy`；离线打包时在有网构建机执行 `go mod vendor`，将 `vendor/` 随源码一起带入内网构建（`vendor/` 体积较大不入库，仓库只锁 `go.mod` + `go.sum`）；前端只用 `package-lock.json` 锁定依赖；不引用任何外部 CDN、字体或远程脚本。
 7. **前端兼容基线**：Chromium ≥ 108 / Firefox ESR 115（Win7 上最后版本），不引入仅新版浏览器支持的 API。
+8. **前端交互规范**：主导航固定在左侧栏（`web/src/App.tsx`，按「工作台 / 管理 / 系统」分组并按角色显隐）；禁止使用 `window.alert / confirm / prompt`，统一通过 `useUI()` 的 `toast / confirm / prompt`（`web/src/ui.tsx`）；文件选择用 `FileButton`，不要用 `label.btn` 伪装按钮；表格行内操作放在 `<div className="cell-actions">`，不要给 `<td>` 加 flex；图标统一用 `web/src/icons.tsx`（内联 SVG，不引外部字体或 CDN）。
 
 ## M1 现状（已完成）与后续
 

@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { api, downloadFile, fmtTime } from '../api';
+import { FileButton, useUI } from '../ui';
 
 const INT_KEYS = ['listed.default_days', 'attachment.max_size_mb', 'attachment.max_count', 'login.fail_threshold', 'login.lock_minutes'];
 const BOOL_KEYS = ['attachment.required.new', 'attachment.required.renew', 'attachment.required.change', 'attachment.required.to_sso'];
 
 export default function Settings() {
+  const { toast, confirm, prompt } = useUI();
   const [s, setS] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
-  const [msg, setMsg] = useState('');
   const [tplVersion, setTplVersion] = useState('');
   const [keys, setKeys] = useState<any[]>([]);
+  const [busy, setBusy] = useState(false);
 
   const loadKeys = () => api('/admin/oidc/keys').then((r) => setKeys(r.items || [])).catch(() => {});
 
@@ -23,30 +25,42 @@ export default function Settings() {
   }, []);
 
   const rotateKey = async () => {
-    if (!confirm('轮换后将生成新的签名密钥并立即用于签发新令牌；旧公钥仍保留在 JWKS 中以便存量令牌继续验签。确定轮换？')) return;
-    setErr(''); setMsg('');
+    const ok = await confirm({
+      title: '轮换 OIDC 签名密钥',
+      message: '将生成新的签名密钥并立即用于签发新令牌；旧公钥仍保留在 JWKS 中，存量令牌在有效期内可继续验签。',
+      confirmText: '轮换密钥',
+    });
+    if (!ok) return;
     try {
       const r = await api('/admin/oidc/keys/rotate', { method: 'POST', body: {} });
       setKeys(r.items || []);
-      setMsg(`已生成新签名密钥 ${r.kid}，旧密钥转入验证期。`);
-    } catch (e: any) { setErr(e.message); }
+      toast(`已生成新签名密钥 ${r.kid}，旧密钥转入验证期。`, 'success');
+    } catch (e: any) { toast(e.message || '轮换失败', 'error'); }
   };
 
   const pruneKeys = async () => {
-    const d = prompt('停用多少天之前已轮换的旧公钥（早于该时间的旧公钥将不再发布在 JWKS 中）？', '30');
+    const d = await prompt({
+      title: '清理过期旧公钥',
+      message: '将停用早于指定天数前轮换的旧公钥，停用后不再发布在 JWKS 中，使用这些公钥验签的存量令牌将失效。',
+      label: '保留最近多少天内轮换的旧公钥（天）',
+      defaultValue: '30',
+      inputType: 'number',
+      confirmText: '清理',
+      validate: (v) => {
+        if (!/^\d+$/.test(v)) return '请输入不小于 0 的整数天数';
+        return null;
+      },
+    });
     if (d === null) return;
-    const days = Number(d);
-    if (!Number.isFinite(days) || days < 0) { setErr('请输入不小于 0 的整数天数'); return; }
-    setErr(''); setMsg('');
     try {
-      const r = await api('/admin/oidc/keys/prune', { method: 'POST', body: { graceDays: days } });
+      const r = await api('/admin/oidc/keys/prune', { method: 'POST', body: { graceDays: Number(d) } });
       setKeys(r.items || []);
-      setMsg(`已停用 ${r.removed} 个过期旧公钥。`);
-    } catch (e: any) { setErr(e.message); }
+      toast(`已停用 ${r.removed} 个过期旧公钥。`, 'success');
+    } catch (e: any) { toast(e.message || '清理失败', 'error'); }
   };
 
   const save = async () => {
-    setErr(''); setMsg('');
+    setBusy(true);
     const body: Record<string, any> = {};
     body['site.name'] = s['site.name'] || '';
     body['site.logo'] = s['site.logo'] || '';
@@ -56,31 +70,35 @@ export default function Settings() {
     body['template.version'] = tplVersion;
     try {
       const v = await api('/settings', { method: 'PATCH', body });
-      setS(v); setMsg('设置已保存并写入审计日志。');
-    } catch (e: any) { setErr(e.message); }
+      setS(v);
+      toast('设置已保存并写入审计日志。', 'success');
+    } catch (e: any) { toast(e.message || '保存失败', 'error'); } finally { setBusy(false); }
   };
 
-  const uploadTemplate = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
+  const uploadTemplate = async (f: File) => {
     const fd = new FormData();
     fd.append('file', f);
     fd.append('version', tplVersion || '1.0');
-    setErr(''); setMsg('');
     try {
       await api('/settings/template', { form: fd });
-      setMsg(`模板已更新为 v${tplVersion}。`);
-    } catch (e: any) { setErr(e.message); }
-    e.target.value = '';
+      toast(`模板已更新为 v${tplVersion || '1.0'}。`, 'success');
+    } catch (e: any) { toast(e.message || '模板上传失败', 'error'); }
   };
 
   if (loading) return <div className="loading">加载中…</div>;
 
   return (
     <div>
-      <div className="page-head"><div><h1>系统设置</h1><p className="muted">站点信息、仅登记有效期、附件策略、登录保护与申请表模板。变更均写入审计日志。</p></div></div>
+      <div className="page-head">
+        <div>
+          <h1>系统设置</h1>
+          <p className="muted">站点信息、仅登记有效期、附件策略、登录保护与申请表模板。变更均写入审计日志。</p>
+        </div>
+        <div className="detail-actions">
+          <button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? '保存中…' : '保存设置'}</button>
+        </div>
+      </div>
       {err && <div className="alert alert-error">{err}</div>}
-      {msg && <div className="alert alert-ok">{msg}</div>}
 
       <div className="split">
         <section className="card form">
@@ -96,7 +114,7 @@ export default function Settings() {
             <label>失败锁定阈值（次）<input type="number" min={3} max={20} value={s['login.fail_threshold'] ?? 5} onChange={(e) => setS({ ...s, 'login.fail_threshold': e.target.value })} /></label>
             <label>锁定时长（分钟）<input type="number" min={1} max={120} value={s['login.lock_minutes'] ?? 10} onChange={(e) => setS({ ...s, 'login.lock_minutes': e.target.value })} /></label>
           </div>
-          <p className="hint">登录锁定阈值与时长目前由服务启动时读取的默认值生效，修改后将在后续版本支持热更新。</p>
+          <p className="hint" style={{ marginTop: -6 }}>登录锁定阈值与时长目前由服务启动时读取的默认值生效，修改后将在后续版本支持热更新。</p>
         </section>
 
         <section className="card form">
@@ -105,28 +123,26 @@ export default function Settings() {
             <label>单文件大小上限（MB）<input type="number" min={1} max={50} value={s['attachment.max_size_mb'] ?? 10} onChange={(e) => setS({ ...s, 'attachment.max_size_mb': e.target.value })} /></label>
             <label>待提交附件数量上限<input type="number" min={1} max={20} value={s['attachment.max_count'] ?? 5} onChange={(e) => setS({ ...s, 'attachment.max_count': e.target.value })} /></label>
           </div>
-          <span className="label">附件必填开关（按申请类型分别设置，默认关闭）</span>
-          <div className="role-checks">
-            {[['new', '新申请'], ['renew', '续期'], ['change', '变更'], ['to_sso', '转 SSO']].map(([k, label]) => (
-              <label className="checkbox" key={k}>
-                <input type="checkbox" checked={!!s['attachment.required.' + k]} onChange={(e) => setS({ ...s, ['attachment.required.' + k]: e.target.checked })} /> {label}
-              </label>
-            ))}
+          <div>
+            <span className="label">附件必填开关（按申请类型分别设置，默认关闭）</span>
+            <div className="role-checks">
+              {[['new', '新申请'], ['renew', '续期'], ['change', '变更'], ['to_sso', '转 SSO']].map(([k, label]) => (
+                <label className="checkbox" key={k}>
+                  <input type="checkbox" checked={!!s['attachment.required.' + k]} onChange={(e) => setS({ ...s, ['attachment.required.' + k]: e.target.checked })} /> {label}
+                </label>
+              ))}
+            </div>
           </div>
           <label>未上传附件时的提示文案
             <textarea rows={2} value={s['attachment.prompt'] || ''} onChange={(e) => setS({ ...s, 'attachment.prompt': e.target.value })} />
           </label>
           <h2>申请表模板</h2>
+          <label>模板版本号<input value={tplVersion} onChange={(e) => setTplVersion(e.target.value)} /></label>
           <div className="action-row">
             <a className="btn btn-sm" href="#" onClick={(e) => { e.preventDefault(); downloadFile('/settings/template'); }}>下载当前模板（v{s['template.version'] || '1.0'}）</a>
+            <FileButton accept=".docx" onFile={uploadTemplate}>上传新版模板（.docx）</FileButton>
           </div>
-          <label>模板版本号<input value={tplVersion} onChange={(e) => setTplVersion(e.target.value)} /></label>
-          <label className="btn btn-sm" style={{ cursor: 'pointer', alignSelf: 'flex-start' }}>
-            上传新版模板（.docx）
-            <input type="file" accept=".docx" style={{ display: 'none' }} onChange={uploadTemplate} />
-          </label>
-          <p className="hint">上传前请先填写版本号。新申请记录会保存提交时的模板版本。</p>
-          <div className="form-actions"><button className="btn btn-primary" onClick={save}>保存设置</button></div>
+          <p className="hint" style={{ marginTop: -6 }}>上传前请先填写版本号。新申请记录会保存提交时的模板版本。</p>
         </section>
       </div>
 
@@ -137,7 +153,7 @@ export default function Settings() {
           <button className="btn" onClick={rotateKey}>轮换签名密钥</button>
           <button className="btn btn-sm" onClick={pruneKeys}>清理过期旧公钥</button>
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap" style={{ marginTop: 14 }}>
           <table className="table table-sm">
             <thead><tr><th>KID</th><th>算法</th><th>状态</th><th>创建时间</th><th>停止签发于</th></tr></thead>
             <tbody>

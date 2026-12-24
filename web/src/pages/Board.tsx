@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, STATUS_LABEL } from '../api';
 import { useAuth } from '../auth';
+import { useUI } from '../ui';
 
 type App = {
   id: string; slug: string; name: string; summary: string; icon: string; category: string;
@@ -12,8 +13,16 @@ type App = {
 function AppCard({ app, me, onLaunch }: { app: App; me: any; onLaunch: (a: App) => void }) {
   const isOwner = me?.isAdmin || app.owners?.some((o) => o.userId === me?.user?.id);
   const expired = app.status === 'expired';
+  const open = () => onLaunch(app);
   return (
-    <div className={`app-card ${app.authMode === 'listed' ? 'listed' : ''}`} onClick={() => onLaunch(app)}>
+    <div
+      className={`app-card ${app.authMode === 'listed' ? 'listed' : ''}`}
+      role="button"
+      tabIndex={0}
+      onClick={open}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}
+      aria-label={`进入应用 ${app.name}`}
+    >
       <div className="app-card-head">
         <div className="app-icon">{app.icon ? <img src={app.icon} alt="" /> : app.name.slice(0, 1)}</div>
         <div className="app-title">
@@ -34,7 +43,7 @@ function AppCard({ app, me, onLaunch }: { app: App; me: any; onLaunch: (a: App) 
           )}
           {app.owners?.[0]?.displayName || '未指定负责人'}
         </span>
-        <Link className="link" to={`/apps/${app.id}`}>详情 →</Link>
+        <Link className="link" to={`/apps/${app.id}`} onClick={(e) => e.stopPropagation()}>详情 →</Link>
       </div>
     </div>
   );
@@ -42,6 +51,7 @@ function AppCard({ app, me, onLaunch }: { app: App; me: any; onLaunch: (a: App) 
 
 export default function Board() {
   const { me } = useAuth();
+  const { toast } = useUI();
   const [q, setQ] = useState('');
   const [board, setBoard] = useState<{ sso: App[]; listed: App[]; total: number }>({ sso: [], listed: [], total: 0 });
   const [loading, setLoading] = useState(true);
@@ -70,7 +80,7 @@ export default function Board() {
       const res = await api<{ redirectUrl: string }>(`/portal/apps/${a.id}/launch`);
       window.open(res.redirectUrl, '_blank', 'noopener,noreferrer');
     } catch (e: any) {
-      alert(e.message || '无法进入应用');
+      toast(e.message || '无法进入应用', 'error');
       load(q);
     }
   };

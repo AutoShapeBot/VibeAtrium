@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, downloadFile, AUTH_MODE_LABEL, STATUS_LABEL, fmtTime } from '../api';
 import { useAuth } from '../auth';
+import { useUI } from '../ui';
 
 const ACTION_LABEL: Record<string, string> = { new: '新申请', renew: '续期', change: '变更', to_sso: '升级 SSO' };
 const R_STATUS: Record<string, string> = { pending: '待审核', approved: '已通过', rejected: '已驳回' };
@@ -9,9 +10,9 @@ const R_STATUS: Record<string, string> = { pending: '待审核', approved: '已�
 export default function ReviewDetail() {
   const { id } = useParams();
   const { me } = useAuth();
+  const { toast, confirm } = useUI();
   const [rv, setRv] = useState<any>(null);
   const [err, setErr] = useState('');
-  const [msg, setMsg] = useState('');
   const [comment, setComment] = useState('');
   const [expires, setExpires] = useState('');
   const [busy, setBusy] = useState(false);
@@ -30,7 +31,18 @@ export default function ReviewDetail() {
   const canDecide = me?.isAdmin && rv.status === 'pending';
 
   const decide = async (decision: 'approve' | 'reject') => {
-    setErr(''); setMsg(''); setBusy(true);
+    setErr('');
+    if (decision === 'approve') {
+      const generatesCred = (rv.actionType === 'new' && app.authMode === 'sso') || rv.actionType === 'to_sso';
+      const ok = await confirm({
+        title: '通过本次申请',
+        message: `确认通过「${rv.appName}」的${ACTION_LABEL[rv.actionType] || rv.actionType}申请？`
+          + (generatesCred ? '通过后将生成应用客户端凭证，密钥仅显示一次。' : '通过后应用状态将立即更新。'),
+        confirmText: '通过申请',
+      });
+      if (!ok) return;
+    }
+    setBusy(true);
     try {
       const body: any = { decision, comment };
       if (decision === 'approve' && isListedAction && expires) {
@@ -38,10 +50,10 @@ export default function ReviewDetail() {
       }
       const res = await api(`/admin/reviews/${id}/decision`, { body });
       if (res.clientSecret) setCred({ clientId: res.clientId, clientSecret: res.clientSecret });
-      setMsg(decision === 'approve' ? '已通过，应用状态已更新。' : '已驳回。');
+      toast(decision === 'approve' ? '已通过，应用状态已更新。' : '已驳回，申请人可修改后重新提交。', 'success');
       await load();
     } catch (e: any) {
-      setErr(e.message);
+      toast(e.message || '操作失败', 'error');
     } finally { setBusy(false); }
   };
 
@@ -64,7 +76,6 @@ export default function ReviewDetail() {
       </div>
 
       {err && <div className="alert alert-error">{err}</div>}
-      {msg && <div className="alert alert-ok">{msg}</div>}
       {cred && (
         <div className="alert alert-warn">
           <strong>客户端凭证已生成（密钥仅显示一次，请转交负责人妥善保存）：</strong>

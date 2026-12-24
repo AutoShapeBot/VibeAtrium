@@ -2,11 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, AUTH_MODE_LABEL, STATUS_LABEL, fmtTime } from '../api';
 import { useAuth } from '../auth';
+import { useUI } from '../ui';
 
 export default function AppDetail() {
   const { id } = useParams();
   const nav = useNavigate();
   const { me } = useAuth();
+  const { toast } = useUI();
   const [app, setApp] = useState<any>(null);
   const [err, setErr] = useState('');
 
@@ -22,7 +24,7 @@ export default function AppDetail() {
     try {
       const res = await api<{ redirectUrl: string }>(`/portal/apps/${app.id}/launch`);
       window.open(res.redirectUrl, '_blank', 'noopener,noreferrer');
-    } catch (e: any) { alert(e.message); }
+    } catch (e: any) { toast(e.message || '无法进入应用', 'error'); }
   };
 
   return (

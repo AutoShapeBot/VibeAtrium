@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useUI } from '../ui';
 
 function orderDepts(list: any[]): any[] {
   const byParent: Record<string, any[]> = {};
@@ -20,11 +21,11 @@ function orderDepts(list: any[]): any[] {
 
 export default function Org() {
   const { me } = useAuth();
+  const { toast } = useUI();
   const isAdmin = me?.isAdmin;
   const [depts, setDepts] = useState<any[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
   const [err, setErr] = useState('');
-  const [msg, setMsg] = useState('');
   const [df, setDf] = useState({ name: '', parentId: '', code: '', sort: 0 });
   const [cf, setCf] = useState({ collegeDeptId: '', major: '', grade: '', name: '', educationLevel: 'undergrad' });
 
@@ -35,19 +36,19 @@ export default function Org() {
   useEffect(() => { load(); }, [load]);
 
   const addDept = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr(''); setMsg('');
+    e.preventDefault(); setErr('');
     try {
       await api('/departments', { body: { name: df.name, parentId: df.parentId || null, code: df.code, sort: Number(df.sort) || 0 } });
-      setDf({ name: '', parentId: '', code: '', sort: 0 }); setMsg('部门已创建。'); load();
-    } catch (e: any) { setErr(e.message); }
+      setDf({ name: '', parentId: '', code: '', sort: 0 }); toast('部门已创建。', 'success'); load();
+    } catch (e: any) { toast(e.message || '创建失败', 'error'); }
   };
 
   const addClass = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr(''); setMsg('');
+    e.preventDefault(); setErr('');
     try {
       await api('/class-groups', { body: cf });
-      setCf({ ...cf, major: '', grade: '', name: '' }); setMsg('班级已创建。'); load();
-    } catch (e: any) { setErr(e.message); }
+      setCf({ ...cf, major: '', grade: '', name: '' }); toast('班级已创建。', 'success'); load();
+    } catch (e: any) { toast(e.message || '创建失败', 'error'); }
   };
 
   const ordered = orderDepts(depts);
@@ -57,7 +58,6 @@ export default function Org() {
     <div>
       <div className="page-head"><div><h1>组织与班级</h1><p className="muted">组织树只表达管理归属与授权单位（学校 → 部门/学院 → 系/教研组/中心）；学生按「学院 + 专业 + 年级 + 班级」的学籍粒度单独维护。</p></div></div>
       {err && <div className="alert alert-error">{err}</div>}
-      {msg && <div className="alert alert-ok">{msg}</div>}
 
       <div className="split">
         <section className="card">

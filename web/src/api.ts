@@ -1,3 +1,5 @@
+import { notify } from './ui';
+
 export function getCookie(name: string): string {
   const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
   return m ? decodeURIComponent(m[1]) : '';
@@ -44,7 +46,7 @@ export async function downloadFile(path: string) {
   if (!res.ok) {
     let msg = '下载失败';
     try { const j = await res.json(); msg = j?.error?.message || msg; } catch { /* ignore */ }
-    alert(msg);
+    notify(msg, 'error');
     return;
   }
   const blob = await res.blob();

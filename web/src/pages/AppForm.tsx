@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 
 export default function AppForm() {
@@ -57,7 +57,7 @@ export default function AppForm() {
 
   return (
     <div>
-      <div className="crumbs"><a href="/my-apps">我的应用</a> / {isEdit ? '编辑应用' : '新建应用申请'}</div>
+      <div className="crumbs"><Link to="/my-apps">我的应用</Link> / {isEdit ? '编辑应用' : '新建应用申请'}</div>
       <div className="page-head"><div><h1>{isEdit ? '编辑应用信息' : '新建应用申请'}</h1><p className="muted">填写应用元数据并保存草稿；之后在应用管理页上传凭据附件并提交审核。</p></div></div>
       {err && <div className="alert alert-error">{err}</div>}
       <form className="card form form-grid" onSubmit={submit}>
@@ -108,7 +108,7 @@ export default function AppForm() {
         </label>
         <div className="form-actions span-2">
           <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? '保存中…' : '保存草稿'}</button>
-          <a className="btn" href="/my-apps">取消</a>
+          <Link className="btn" to="/my-apps">取消</Link>
         </div>
       </form>
     </div>
