@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api, downloadFile, fmtTime } from '../api';
 import { FileButton, useUI } from '../ui';
 
@@ -95,6 +96,7 @@ export default function Settings() {
           <p className="muted">站点信息、仅登记有效期、附件策略、登录保护与申请表模板。变更均写入审计日志。</p>
         </div>
         <div className="detail-actions">
+          <Link className="btn" to="/help/admin-guide">管理员手册</Link>
           <button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? '保存中…' : '保存设置'}</button>
         </div>
       </div>
@@ -132,6 +134,7 @@ export default function Settings() {
                 </label>
               ))}
             </div>
+            <span className="hint">开启后，对应类型的申请在未上传附件时不能提交，并显示下方提示文案；建议流程稳定后再逐项开启。</span>
           </div>
           <label>未上传附件时的提示文案
             <textarea rows={2} value={s['attachment.prompt'] || ''} onChange={(e) => setS({ ...s, 'attachment.prompt': e.target.value })} />

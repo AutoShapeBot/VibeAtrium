@@ -101,14 +101,20 @@ go test ./...
 5. **不引魔法**：不用 ORM 隐式行为、不用反射 DI 框架；SQL 显式书写，必要处用 `sqlc` 生成（尚未引入）。
 6. **离线构建**：新增 Go 依赖后执行 `go mod tidy`；离线打包时在有网构建机执行 `go mod vendor`，将 `vendor/` 随源码一起带入内网构建（`vendor/` 体积较大不入库，仓库只锁 `go.mod` + `go.sum`）；前端只用 `package-lock.json` 锁定依赖；不引用任何外部 CDN、字体或远程脚本。
 7. **前端兼容基线**：Chromium ≥ 108 / Firefox ESR 115（Win7 上最后版本），不引入仅新版浏览器支持的 API。
-8. **前端交互规范**：主导航固定在左侧栏（`web/src/App.tsx`，按「工作台 / 管理 / 系统」分组并按角色显隐）；禁止使用 `window.alert / confirm / prompt`，统一通过 `useUI()` 的 `toast / confirm / prompt`（`web/src/ui.tsx`）；文件选择用 `FileButton`，不要用 `label.btn` 伪装按钮；表格行内操作放在 `<div className="cell-actions">`，不要给 `<td>` 加 flex；图标统一用 `web/src/icons.tsx`（内联 SVG，不引外部字体或 CDN）。
+8. **前端交互规范**：主导航固定在左侧栏（`web/src/App.tsx`，按「工作台 / 管理 / 系统 / 帮助」分组并按角色显隐）；禁止使用 `window.alert / confirm / prompt`，统一通过 `useUI()` 的 `toast / confirm / prompt`（`web/src/ui.tsx`）；文件选择用 `FileButton`，不要用 `label.btn` 伪装按钮；表格行内操作放在 `<div className="cell-actions">`，不要给 `<td>` 加 flex；图标统一用 `web/src/icons.tsx`（内联 SVG，不引外部字体或 CDN）。
+9. **易用性、文档与 LLM 可读性基线**：
+   - 非显而易见的字段/操作必须有就地说明（如组织的「编码」是可选唯一机器标识，预留给外部引用与后续大模型自动建议；「排序」只影响同层展示顺序）。含义一目了然处不堆文案。
+   - 管理对象要提供完整增删改查或安全替代：优先「编辑」「停用」（保留历史关联），「删除」仅用于无引用数据，被引用时必须返回明确原因与数量；禁止让用户为改名而删建重建。用户需支持编辑以迁移部门/班级归属。
+   - 按角色维护使用手册：`docs/manual/*.md`（目录元数据在 `internal/manual/manual.go`，角色可见性由 `audience` 控制），通过 `GET /api/v1/manuals`（角色过滤）与 `GET /api/v1/manuals/{slug}?format=markdown` 暴露，页面入口为 `/help`；新增角色、流程或字段含义时同步更新对应手册。
+   - 接口契约可机读：`api/openapi.yaml` 随二进制内嵌并由 `GET /api/v1/openapi.yaml` 提供（需登录）；新增/修改接口必须同步 OpenAPI 与相关手册，确保人与大模型都能离线发现和调用。
 
 ## M1 现状（已完成）与后续
 
 M1（S0–S6）已全部落地并在本机验证：
 
 - **S0 工程底座**：config/迁移/`AGENTS.md`/OpenAPI 骨架/`deploy/Dockerfile` + `docker-compose.yml`；amd64 与 **arm64** 镜像均已构建通过，compose 栈（Postgres + server）可启动并通过端到端冒烟。
-- **S1 身份与组织**：组织树、用户、角色、学生学籍与班级（`class_groups`）、CSV 与 **XLSX** 批量导入（读取首个工作表，上限 2,000 行 / 10MB）、密码登录、会话、CSRF、登录锁定、管理页面。
+- **S1 身份与组织**：组织树与班级 **完整维护**（编辑名称/上级/编码/排序、停用/启用、删除；启用子部门时禁止停用上级、被引用时禁止删除并给出计数；用户可编辑以迁移部门/班级）、用户与角色、学生学籍与班级（`class_groups`）、CSV 与 **XLSX** 批量导入（读取首个工作表，上限 2,000 行 / 10MB）、密码登录、会话、CSRF、登录锁定、管理页面。
+- **内置手册与机读契约**：`docs/manual/` 五本角色手册（普通用户 / 应用负责人 / 管理员 / 审计员 / 接入开发）→ `/help` 页面、`/api/v1/manuals`（按角色过滤、`?format=markdown`）；`GET /api/v1/openapi.yaml` 提供 OpenAPI 契约。
 - **S2 薄 IdP**：OIDC Provider（`/.well-known/openid-configuration`、`/oauth2/authorize`、登录桥 `/oauth2/login`、`/oauth2/token`、`/oauth2/userinfo`、`/oauth2/keys`、`/oauth2/introspect`、`/oauth2/revoke`、`/oauth2/logout`），授权码 + PKCE、refresh 轮换与复用检测；**签名密钥轮换**（`/api/v1/admin/oidc/keys` 列表、`rotate`、`prune`，旧公钥保留在 JWKS 验证期）。
 - **S3 应用注册与审核**：申请→单级审核→发布状态机；`new / renew / to_sso / change` 四种申请；**change 变更申请**（已发布/维护中应用提交元数据变更，快照记录 diffs，审核通过后生效）；仅登记引导与 90 天到期、续期；附件上传/下载/删除（删除与上传失败时清理物理文件）；申请表模板下载与管理员替换；凭证生成/重置；同一应用只允许一条待审核申请。
 - **S4 看板与授权**：SSO / 仅登记分区、搜索、三档可见性（全员/部门含子部门/指定用户）、launch 拦截与访问事件。

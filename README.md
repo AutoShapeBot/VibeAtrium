@@ -54,6 +54,8 @@ Quick start (local): start PostgreSQL on `127.0.0.1:55432` (data dir `.data/pg`,
 - [需求规格说明书（中文，完整版）](docs/requirements.zh-CN.md)
 - [M1 详细设计（功能清单、模块边界、数据模型、API 提纲、工程骨架）](docs/m1-design.zh-CN.md)
 - [OIDC 接入规范（子系统接入 v1）](docs/oidc-integration.zh-CN.md)
+- [使用手册（平台内置，按角色展示）](docs/manual/) — 门户使用、应用负责人、平台管理员、审计员、OIDC/API 接入开发；页面入口 `/help`，亦可通过 `GET /api/v1/manuals` 读取（`?format=markdown`）
+- [OpenAPI 契约](api/openapi.yaml) — 运行时可通过 `GET /api/v1/openapi.yaml` 获取（需登录）
 - [应用接入申请表模板 v1.0](docs/templates/VibeAtrium应用接入申请表-v1.0.docx) — 线下两级会签用，平台内提供下载入口（FR-2.17）
 
 ## Roadmap (draft)

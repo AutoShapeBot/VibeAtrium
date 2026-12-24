@@ -23,6 +23,7 @@ import (
 	"github.com/AutoShapeBot/VibeAtrium/internal/catalog"
 	"github.com/AutoShapeBot/VibeAtrium/internal/identity"
 	"github.com/AutoShapeBot/VibeAtrium/internal/idp"
+	"github.com/AutoShapeBot/VibeAtrium/internal/manual"
 	"github.com/AutoShapeBot/VibeAtrium/internal/platform"
 	"github.com/AutoShapeBot/VibeAtrium/internal/portal"
 	"github.com/AutoShapeBot/VibeAtrium/internal/settings"
@@ -46,6 +47,7 @@ type Server struct {
 	analytics *analytics.Service
 	audit     *audit.Service
 	settings  *settings.Service
+	manuals   *manual.Library
 	mux       *http.ServeMux
 	webFS     fs.FS
 }
@@ -69,6 +71,11 @@ func New(ctx context.Context, cfg platform.Config, pool *pgxpool.Pool, storage *
 		return nil, err
 	}
 	s.idp = idpSvc
+	manuals, err := manual.New()
+	if err != nil {
+		return nil, err
+	}
+	s.manuals = manuals
 	s.mux = http.NewServeMux()
 	s.routes()
 	return s, nil
@@ -127,9 +134,11 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /api/v1/departments", s.handleListDepartments)
 	m.HandleFunc("POST /api/v1/departments", s.handleCreateDepartment)
 	m.HandleFunc("PATCH /api/v1/departments/{id}", s.handleUpdateDepartment)
+	m.HandleFunc("DELETE /api/v1/departments/{id}", s.handleDeleteDepartment)
 	m.HandleFunc("GET /api/v1/class-groups", s.handleListClassGroups)
 	m.HandleFunc("POST /api/v1/class-groups", s.handleCreateClassGroup)
 	m.HandleFunc("PATCH /api/v1/class-groups/{id}", s.handleUpdateClassGroup)
+	m.HandleFunc("DELETE /api/v1/class-groups/{id}", s.handleDeleteClassGroup)
 	m.HandleFunc("GET /api/v1/users", s.handleListUsers)
 	m.HandleFunc("POST /api/v1/users", s.handleCreateUser)
 	m.HandleFunc("POST /api/v1/users/import", s.handleImportUsers)
@@ -147,6 +156,11 @@ func (s *Server) routes() {
 
 	// audit
 	m.HandleFunc("GET /api/v1/audit-logs", s.handleListAudit)
+
+	// manuals & machine-readable contract (authenticated; filtered by role)
+	m.HandleFunc("GET /api/v1/manuals", s.handleListManuals)
+	m.HandleFunc("GET /api/v1/manuals/{slug}", s.handleGetManual)
+	m.HandleFunc("GET /api/v1/openapi.yaml", s.handleOpenAPISpec)
 
 	// OIDC signing key management
 	m.HandleFunc("GET /api/v1/admin/oidc/keys", s.handleListOIDCKeys)

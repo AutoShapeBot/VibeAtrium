@@ -92,8 +92,11 @@ export default function Board() {
           <h1>应用看板</h1>
           <p className="muted">共 {board.total} 个可访问的应用；点击卡片直接进入。</p>
         </div>
-        <div className="search-box">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索应用名称、描述、标签…" />
+        <div className="head-tools">
+          <Link className="btn btn-sm" to="/help/user-guide">使用指南</Link>
+          <div className="search-box">
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索应用名称、描述、标签…" aria-label="搜索应用" />
+          </div>
         </div>
       </div>
       {err && <div className="alert alert-error">{err}</div>}

@@ -23,7 +23,10 @@ export default function MyApps() {
           <h1>我的应用</h1>
           <p className="muted">你申请或负责的接入应用。草稿与驳回项可编辑后重新提交；仅登记应用到期前可申请续期或升级 SSO。</p>
         </div>
-        <Link className="btn btn-primary" to="/my-apps/new">＋ 新建应用申请</Link>
+        <div className="detail-actions">
+          <Link className="btn" to="/help/app-owner-guide">负责人指引</Link>
+          <Link className="btn btn-primary" to="/my-apps/new">＋ 新建应用申请</Link>
+        </div>
       </div>
       {err && <div className="alert alert-error">{err}</div>}
       {loading ? <div className="loading">加载中…</div> : items.length === 0 ? (

@@ -92,6 +92,7 @@ export default function AdminApps() {
           <h1>应用管理</h1>
           <p className="muted">管理全部已登记应用：状态流转、可见范围（全员 / 部门含子部门 / 指定用户）。</p>
         </div>
+        {isAdmin && <Link className="btn" to="/help/admin-guide">管理员手册</Link>}
       </div>
       {err && <div className="alert alert-error">{err}</div>}
 

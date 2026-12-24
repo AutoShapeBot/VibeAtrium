@@ -60,8 +60,28 @@ func (s *Server) handleUpdateDepartment(w http.ResponseWriter, r *http.Request) 
 		s.fail(w, r, err)
 		return
 	}
-	s.logAudit(r, "department.updated", "department", d.ID, map[string]any{"name": d.Name})
+	s.logAudit(r, "department.updated", "department", d.ID, map[string]any{
+		"name": d.Name, "code": d.Code, "sort": d.Sort, "status": d.Status, "parentId": d.ParentID,
+	})
 	platform.WriteJSON(w, http.StatusOK, d)
+}
+
+func (s *Server) handleDeleteDepartment(w http.ResponseWriter, r *http.Request) {
+	if !s.requireRoles(w, r, "platform_admin") {
+		return
+	}
+	id := r.PathValue("id")
+	d, err := s.identity.GetDepartment(r.Context(), id)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if err := s.identity.DeleteDepartment(r.Context(), id); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.logAudit(r, "department.deleted", "department", id, map[string]any{"name": d.Name, "code": d.Code})
+	platform.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id})
 }
 
 func (s *Server) handleListClassGroups(w http.ResponseWriter, r *http.Request) {
@@ -105,8 +125,30 @@ func (s *Server) handleUpdateClassGroup(w http.ResponseWriter, r *http.Request) 
 		s.fail(w, r, err)
 		return
 	}
-	s.logAudit(r, "class_group.updated", "class_group", c.ID, nil)
+	s.logAudit(r, "class_group.updated", "class_group", c.ID, map[string]any{
+		"collegeDeptId": c.CollegeDeptID, "grade": c.Grade, "major": c.Major, "name": c.Name, "educationLevel": c.EducationLevel,
+	})
 	platform.WriteJSON(w, http.StatusOK, c)
+}
+
+func (s *Server) handleDeleteClassGroup(w http.ResponseWriter, r *http.Request) {
+	if !s.requireRoles(w, r, "platform_admin") {
+		return
+	}
+	id := r.PathValue("id")
+	c, err := s.identity.GetClassGroup(r.Context(), id)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if err := s.identity.DeleteClassGroup(r.Context(), id); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.logAudit(r, "class_group.deleted", "class_group", id, map[string]any{
+		"collegeDeptId": c.CollegeDeptID, "grade": c.Grade, "major": c.Major, "name": c.Name,
+	})
+	platform.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id})
 }
 
 func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request) {

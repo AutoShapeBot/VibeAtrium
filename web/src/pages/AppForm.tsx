@@ -29,6 +29,8 @@ export default function AppForm() {
   }, [id, isEdit]);
 
   const set = (k: string, v: any) => setForm((f: any) => ({ ...f, [k]: v }));
+  // 选单只列出启用部门；编辑时保留当前已停用部门，避免历史数据被强制改选
+  const deptOptions = depts.filter((d) => d.status === 'active' || d.id === form.deptId);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,7 +60,13 @@ export default function AppForm() {
   return (
     <div>
       <div className="crumbs"><Link to="/my-apps">我的应用</Link> / {isEdit ? '编辑应用' : '新建应用申请'}</div>
-      <div className="page-head"><div><h1>{isEdit ? '编辑应用信息' : '新建应用申请'}</h1><p className="muted">填写应用元数据并保存草稿；之后在应用管理页上传凭据附件并提交审核。</p></div></div>
+      <div className="page-head">
+        <div>
+          <h1>{isEdit ? '编辑应用信息' : '新建应用申请'}</h1>
+          <p className="muted">填写应用元数据并保存草稿；之后在应用管理页上传凭据附件并提交审核。</p>
+        </div>
+        <Link className="btn" to="/help/app-owner-guide">应用负责人指引</Link>
+      </div>
       {err && <div className="alert alert-error">{err}</div>}
       <form className="card form form-grid" onSubmit={submit}>
         <label>应用名称 <span className="req">*</span>
@@ -74,7 +82,7 @@ export default function AppForm() {
         <label>归属部门 / 学院 <span className="req">*</span>
           <select value={form.deptId} onChange={(e) => set('deptId', e.target.value)} required>
             <option value="">请选择…</option>
-            {depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            {deptOptions.map((d) => <option key={d.id} value={d.id}>{d.name}{d.status === 'disabled' ? '（已停用）' : ''}</option>)}
           </select>
         </label>
         <label>接入方式 <span className="req">*</span>
@@ -82,6 +90,7 @@ export default function AppForm() {
             <option value="listed">仅登记（临时入口，默认 90 天有效）</option>
             <option value="sso">统一登录（SSO / OIDC）</option>
           </select>
+          <span className="hint">仅登记无需改造，但到期需续期、用户需在应用内二次登录；SSO 需按接入指引改造，一次登录通行、长期有效。<Link className="link" to="/help/integration-guide">查看接入指引</Link></span>
         </label>
         <label className="span-2">访问入口 URL <span className="req">*</span>
           <input value={form.entryUrl} onChange={(e) => set('entryUrl', e.target.value)} required placeholder="https://...（校内地址）" />
@@ -96,6 +105,7 @@ export default function AppForm() {
           <select value={form.environment} onChange={(e) => set('environment', e.target.value)}>
             <option value="prod">生产</option><option value="test">测试</option>
           </select>
+          <span className="hint">仅用于标识应用环境，测试与生产应用都会出现在看板中。</span>
         </label>
         <label>负责人联系方式
           <input value={form.contact} onChange={(e) => set('contact', e.target.value)} placeholder="手机 / 邮箱 / 办公室" />

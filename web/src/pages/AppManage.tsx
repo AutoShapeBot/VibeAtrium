@@ -116,6 +116,7 @@ export default function AppManage() {
         <div className="detail-actions">
           {editable && <Link className="btn" to={`/my-apps/${id}/edit`}>编辑信息</Link>}
           <Link className="btn" to={`/apps/${id}`}>查看看板详情</Link>
+          <Link className="btn" to="/help/app-owner-guide">负责人指引</Link>
         </div>
       </div>
 
@@ -185,6 +186,7 @@ export default function AppManage() {
             {panel === 'new' && !isListed && (
               <div className="panel">
                 <h3>SSO 接入 · 回调地址</h3>
+                <p className="muted small" style={{ margin: 0 }}>回调地址必须与应用实际使用的地址完全一致；接入方式与示例见 <Link className="link" to="/help/integration-guide">应用接入指引</Link>。</p>
                 <label>登录回调地址（每行一个，必须与白名单完全一致）
                   <textarea rows={3} value={redirectText} onChange={(e) => setRedirectText(e.target.value)} placeholder="https://app.example.edu.cn/oauth2/callback" />
                 </label>
@@ -200,7 +202,7 @@ export default function AppManage() {
             {panel === 'to_sso' && (
               <div className="panel">
                 <h3>升级为 SSO 接入</h3>
-                <p className="muted small" style={{ margin: 0 }}>审核通过后将生成客户端凭证并取消临时有效期；应用需按 OIDC 规范完成接入改造。</p>
+                <p className="muted small" style={{ margin: 0 }}>审核通过后将生成客户端凭证并取消临时有效期；应用需按 OIDC 规范完成接入改造，详见 <Link className="link" to="/help/integration-guide">应用接入与开发指引</Link>。</p>
                 <label>登录回调地址（每行一个）
                   <textarea rows={3} value={redirectText} onChange={(e) => setRedirectText(e.target.value)} placeholder="https://app.example.edu.cn/oauth2/callback" />
                 </label>
@@ -217,7 +219,7 @@ export default function AppManage() {
 
           <section className="card">
             <h2>申请凭据附件</h2>
-            <p className="muted small">上传完成线下两级会签并签字盖章的《应用接入申请表》扫描件（PDF / JPG / PNG，最多 5 个、单个不超过 10MB）。</p>
+            <p className="muted small">上传完成线下两级会签并签字盖章的《应用接入申请表》扫描件（PDF / JPG / PNG；数量与大小上限以系统设置为准，默认最多 5 个、单文件 10MB）。</p>
             <div className="action-row">
               <a className="btn btn-sm" href="#" onClick={(e) => { e.preventDefault(); downloadFile('/settings/template'); }}>下载申请表模板</a>
               <FileButton
@@ -256,7 +258,7 @@ export default function AppManage() {
 
           {!isListed && (
             <section className="card">
-              <h2>凭证与回调</h2>
+              <h2>凭证与回调 <Link className="link small" to="/help/integration-guide" style={{ fontWeight: 500, marginLeft: 6 }}>接入与开发指引</Link></h2>
               <dl className="info-list">
                 <div><dt>Client ID</dt><dd className="mono">{credInfo?.clientId || app.clientId || '审核通过后生成'}</dd></div>
                 <div><dt>Issuer</dt><dd className="mono">{location.origin}</dd></div>
@@ -270,9 +272,11 @@ export default function AppManage() {
               )}
               <label>登录回调地址（每行一个）
                 <textarea rows={3} value={redirectText} onChange={(e) => setRedirectText(e.target.value)} />
+                <span className="hint">必须与应用实际回调地址完全一致（协议、域名、端口、路径、末尾斜杠）；保存后立即生效并写入审计，审核中的变更申请不含回调地址。</span>
               </label>
               <label>登出回调地址（可选，每行一个）
                 <textarea rows={2} value={logoutText} onChange={(e) => setLogoutText(e.target.value)} />
+                <span className="hint">仅在调用 /oauth2/logout 时需要；未登记的地址不会被跳转。</span>
               </label>
               <div className="form-actions">
                 <button className="btn" disabled={busy} onClick={saveCallbacks}>保存回调地址</button>

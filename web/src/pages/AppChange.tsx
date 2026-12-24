@@ -28,6 +28,8 @@ export default function AppChange() {
   }, [id]);
 
   const set = (k: string, v: any) => setForm((f: any) => ({ ...f, [k]: v }));
+  // 只列出启用部门；若当前归属部门已停用，保留原选项避免被迫改动
+  const deptOptions = depts.filter((d) => d.status === 'active' || d.id === form.deptId);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,6 +73,9 @@ export default function AppChange() {
             应用当前状态：{STATUS_LABEL[app.status] || app.status}。提交后由管理员审核，通过后新配置生效；审核期间应用保持在线，按原配置展示。
           </p>
         </div>
+        <div className="detail-actions">
+          <Link className="btn" to="/help/app-owner-guide">负责人指引</Link>
+        </div>
       </div>
       {err && <div className="alert alert-error">{err}</div>}
       <div className="alert alert-info">
@@ -89,7 +94,7 @@ export default function AppChange() {
         </label>
         <label>归属部门 / 学院 <span className="req">*</span>
           <select value={form.deptId} onChange={(e) => set('deptId', e.target.value)} required>
-            {depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            {deptOptions.map((d) => <option key={d.id} value={d.id}>{d.name}{d.status === 'disabled' ? '（已停用）' : ''}</option>)}
           </select>
         </label>
         <label>接入方式

@@ -71,6 +71,7 @@ export default function ReviewDetail() {
           </div>
         </div>
         <div className="detail-actions">
+          {me?.isAdmin && <Link className="btn" to="/help/admin-guide">管理员手册</Link>}
           <Link className="btn" to="/admin/apps">应用管理</Link>
         </div>
       </div>

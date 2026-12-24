@@ -4,7 +4,7 @@ import { AuthProvider, useAuth } from './auth';
 import { UIProvider } from './ui';
 import {
   IconGrid, IconStack, IconClipboard, IconCube, IconUsers, IconBuilding,
-  IconSettings, IconFileText, IconLogout, IconMenu, IconX,
+  IconSettings, IconFileText, IconLogout, IconMenu, IconX, IconBook,
 } from './icons';
 import Login from './pages/Login';
 import Board from './pages/Board';
@@ -20,6 +20,7 @@ import Users from './pages/Users';
 import Org from './pages/Org';
 import Settings from './pages/Settings';
 import Audit from './pages/Audit';
+import Help from './pages/Help';
 
 type NavItem = { to: string; label: string; icon: React.ReactNode; end?: boolean };
 
@@ -48,6 +49,9 @@ function Layout() {
     ...(isAdmin ? [{ to: '/admin/settings', label: '系统设置', icon: <IconSettings /> }] : []),
     { to: '/admin/audit', label: '审计日志', icon: <IconFileText /> },
   ] : [];
+  const helpItems: NavItem[] = [
+    { to: '/help', label: '使用手册', icon: <IconBook /> },
+  ];
 
   const renderItems = (items: NavItem[]) => items.map((it) => (
     <NavLink
@@ -100,6 +104,10 @@ function Layout() {
               {renderItems(systemItems)}
             </div>
           )}
+          <div className="nav-group">
+            <div className="nav-group-title">帮助</div>
+            {renderItems(helpItems)}
+          </div>
         </nav>
 
         {me && (
@@ -174,6 +182,8 @@ export default function App() {
               <Route path="/admin/org" element={<RequireAuth roles={['platform_admin', 'auditor']}><Org /></RequireAuth>} />
               <Route path="/admin/settings" element={<RequireAuth roles={['platform_admin']}><Settings /></RequireAuth>} />
               <Route path="/admin/audit" element={<RequireAuth roles={['platform_admin', 'auditor']}><Audit /></RequireAuth>} />
+              <Route path="/help" element={<Help />} />
+              <Route path="/help/:slug" element={<Help />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

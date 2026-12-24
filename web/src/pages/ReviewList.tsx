@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, fmtTime } from '../api';
+import { useAuth } from '../auth';
 
 const ACTION_LABEL: Record<string, string> = { new: '新申请', renew: '续期', change: '变更', to_sso: '升级 SSO' };
 const R_STATUS: Record<string, string> = { pending: '待审核', approved: '已通过', rejected: '已驳回' };
 
 export default function ReviewList() {
+  const { me } = useAuth();
   const [tab, setTab] = useState<'pending' | 'all'>('pending');
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -25,6 +27,7 @@ export default function ReviewList() {
           <h1>申请审核</h1>
           <p className="muted">应用上线、续期、升级 SSO 均需审核；通过时可为仅登记应用调整有效期。</p>
         </div>
+        {me?.isAdmin && <Link className="btn" to="/help/admin-guide">审核指引</Link>}
       </div>
       <div className="tabs">
         <button className={tab === 'pending' ? 'active' : ''} onClick={() => setTab('pending')}>待审核</button>

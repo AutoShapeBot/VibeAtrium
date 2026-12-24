@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api, downloadFile, IDENTITY_LABEL, ROLE_LABEL, fmtTime } from '../api';
 import { useAuth } from '../auth';
 import { FileButton, useUI } from '../ui';
@@ -41,6 +42,135 @@ function RoleAdder({ roles, onAdd, disabled }: { roles: string[]; onAdd: (role: 
   );
 }
 
+function UserEditDialog({ user, depts, classes, busy, error, onClose, onSubmit }: {
+  user: any;
+  depts: any[];
+  classes: any[];
+  busy: boolean;
+  error: string;
+  onClose: () => void;
+  onSubmit: (payload: Record<string, any>) => void;
+}) {
+  const isStaff = user.identityType === 'staff';
+  const [displayName, setDisplayName] = useState(user.displayName || '');
+  const [email, setEmail] = useState(user.email || '');
+  const [mobile, setMobile] = useState(user.mobile || '');
+  const [deptId, setDeptId] = useState(user.deptId || '');
+  const [employeeNo, setEmployeeNo] = useState(user.employeeNo || '');
+  const [title, setTitle] = useState(user.title || '');
+  const [studentNo, setStudentNo] = useState(user.studentNo || '');
+  const [grade, setGrade] = useState(user.grade || '');
+  const [major, setMajor] = useState(user.major || '');
+  const [classId, setClassId] = useState(user.classId || '');
+  const [localErr, setLocalErr] = useState('');
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [onClose]);
+
+  const deptOptions = depts.filter((d) => d.status === 'active' || d.id === deptId);
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!displayName.trim()) { setLocalErr('姓名不能为空'); return; }
+    if (!deptId) { setLocalErr('请选择所属部门 / 学院'); return; }
+    const payload: Record<string, any> = { displayName: displayName.trim(), email, mobile, deptId };
+    if (isStaff) {
+      payload.employeeNo = employeeNo;
+      payload.title = title;
+    } else {
+      payload.studentNo = studentNo;
+      payload.grade = grade;
+      payload.major = major;
+      payload.classId = classId;
+    }
+    onSubmit(payload);
+  };
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <form className="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="user-edit-title" onSubmit={submit}>
+        <h3 id="user-edit-title" className="modal-title">编辑用户 · {user.displayName}</h3>
+        <div className="modal-two">
+          <label className="modal-field">
+            姓名 <span className="req">*</span>
+            <input value={displayName} onChange={(e) => { setDisplayName(e.target.value); setLocalErr(''); }} autoFocus required />
+          </label>
+          <label className="modal-field">
+            登录账号 / 身份类型
+            <input value={`${user.username} · ${IDENTITY_LABEL[user.identityType] || user.identityType}`} disabled />
+          </label>
+        </div>
+        <label className="modal-field">
+          所属部门 / 学院 <span className="req">*</span>
+          <select value={deptId} onChange={(e) => { setDeptId(e.target.value); setLocalErr(''); }} required>
+            {deptOptions.map((d) => (
+              <option key={d.id} value={d.id}>{d.name}{d.status === 'disabled' ? '（已停用）' : ''}</option>
+            ))}
+          </select>
+          <span className="hint">仅列出启用部门；停用部门仅保留为当前值。学生请选择所在学院，按学院授权应用时会覆盖学生。</span>
+        </label>
+        {isStaff ? (
+          <div className="modal-two">
+            <label className="modal-field">
+              工号
+              <input value={employeeNo} onChange={(e) => setEmployeeNo(e.target.value)} />
+            </label>
+            <label className="modal-field">
+              岗位 / 职称
+              <input value={title} onChange={(e) => setTitle(e.target.value)} />
+            </label>
+          </div>
+        ) : (
+          <>
+            <div className="modal-two">
+              <label className="modal-field">
+                学号
+                <input value={studentNo} onChange={(e) => setStudentNo(e.target.value)} />
+              </label>
+              <label className="modal-field">
+                年级
+                <input value={grade} onChange={(e) => setGrade(e.target.value)} placeholder="如 2024" />
+              </label>
+            </div>
+            <label className="modal-field">
+              专业
+              <input value={major} onChange={(e) => setMajor(e.target.value)} />
+            </label>
+            <label className="modal-field">
+              班级
+              <select value={classId} onChange={(e) => setClassId(e.target.value)}>
+                <option value="">暂不指定（清空班级归属）</option>
+                {classes.map((c) => (
+                  <option key={c.id} value={c.id}>{c.collegeName} · {c.grade}级 {c.major} {c.name}</option>
+                ))}
+              </select>
+              <span className="hint">调整或清空班级后，即可在「组织与班级」中删除已无学生归属的班级。</span>
+            </label>
+          </>
+        )}
+        <div className="modal-two">
+          <label className="modal-field">
+            邮箱
+            <input value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <label className="modal-field">
+            手机
+            <input value={mobile} onChange={(e) => setMobile(e.target.value)} />
+          </label>
+        </div>
+        {(localErr || error) && <p className="modal-error">{localErr || error}</p>}
+        <div className="modal-actions">
+          <button type="button" className="btn" onClick={onClose}>取消</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? '保存中…' : '保存修改'}</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 export default function Users() {
   const { me } = useAuth();
   const { toast, confirm, prompt } = useUI();
@@ -55,6 +185,9 @@ export default function Users() {
   const [roles, setRoles] = useState<string[]>([]);
   const [importRes, setImportRes] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  const [editUser, setEditUser] = useState<any>(null);
+  const [editErr, setEditErr] = useState('');
+  const [editBusy, setEditBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -136,6 +269,16 @@ export default function Users() {
     } catch (e: any) { toast(e.message || '角色更新失败', 'error'); }
   };
 
+  const submitEdit = async (payload: Record<string, any>) => {
+    if (!editUser) return;
+    setEditBusy(true); setEditErr('');
+    try {
+      await api(`/users/${editUser.id}`, { method: 'PATCH', body: payload });
+      toast('用户信息已更新。', 'success');
+      setEditUser(null); load();
+    } catch (e: any) { setEditErr(e.message || '保存失败'); } finally { setEditBusy(false); }
+  };
+
   const doImport = async (f: File) => {
     const fd = new FormData(); fd.append('file', f);
     setImportRes(null);
@@ -154,9 +297,12 @@ export default function Users() {
           <h1>用户管理</h1>
           <p className="muted">维护教职工与学生账号、角色与状态；支持 CSV / XLSX 批量导入（首次导入的密码为空时将生成随机密码，请导入后重置）。</p>
         </div>
-        {me?.isAdmin && (
-          <button className="btn btn-primary" onClick={() => setShowCreate(!showCreate)}>{showCreate ? '收起表单' : '＋ 新建用户'}</button>
-        )}
+        <div className="detail-actions">
+          {me?.isAdmin && <Link className="btn" to="/help/admin-guide">管理员手册</Link>}
+          {me?.isAdmin && (
+            <button className="btn btn-primary" onClick={() => setShowCreate(!showCreate)}>{showCreate ? '收起表单' : '＋ 新建用户'}</button>
+          )}
+        </div>
       </div>
       {err && <div className="alert alert-error">{err}</div>}
 
@@ -170,12 +316,14 @@ export default function Users() {
             <select value={form.identityType} onChange={(e) => set('identityType', e.target.value)}>
               <option value="staff">教职工</option><option value="undergrad">本科生</option><option value="postgrad">研究生</option>
             </select>
+            <span className="hint">决定下方填写工号/岗位还是学号/年级/专业/班级；学生需选择所在学院。</span>
           </label>
           <label>所属部门 / 学院 <span className="req">*</span>
             <select value={form.deptId} onChange={(e) => set('deptId', e.target.value)} required>
               <option value="">请选择…</option>
-              {depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              {depts.filter((d) => d.status === 'active').map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
             </select>
+            <span className="hint">仅列出启用部门；学生请选择所在学院，按学院授权应用时会覆盖到该院学生。</span>
           </label>
           {form.identityType === 'staff' ? (
             <>
@@ -204,6 +352,7 @@ export default function Users() {
               <label className="checkbox"><input type="checkbox" checked={roles.includes('platform_admin')} onChange={(e) => setRoles(e.target.checked ? [...roles, 'platform_admin'] : roles.filter((r) => r !== 'platform_admin'))} /> 平台管理员</label>
               <label className="checkbox"><input type="checkbox" checked={roles.includes('auditor')} onChange={(e) => setRoles(e.target.checked ? [...roles, 'auditor'] : roles.filter((r) => r !== 'auditor'))} /> 审计员</label>
             </div>
+            <span className="hint">普通用户：看板与本人应用；平台管理员：审核、应用、用户、组织与系统设置；审计员：只读查看与审计日志。最小权限原则，离岗后及时收回。</span>
           </div>
           <div className="form-actions span-2">
             <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? '创建中…' : '创建用户'}</button>
@@ -268,9 +417,10 @@ export default function Users() {
                     </div>
                   </td>
                   <td><span className={`badge badge-${u.status === 'active' ? 'green' : 'red'}`}>{u.status === 'active' ? '正常' : u.status === 'disabled' ? '已禁用' : u.status}</span></td>
-                  <td className="muted small">{fmtTime(u.lastLoginAt)}</td>
+                  <td className="muted small nowrap">{fmtTime(u.lastLoginAt)}</td>
                   <td>
                     <div className="cell-actions">
+                      {me?.isAdmin && <button className="btn btn-sm" onClick={() => { setEditErr(''); setEditUser(u); }}>编辑</button>}
                       {me?.isAdmin && <button className="btn btn-sm" onClick={() => toggleStatus(u)}>{u.status === 'active' ? '禁用' : '启用'}</button>}
                       {me?.isAdmin && <button className="btn btn-sm" onClick={() => resetPwd(u)}>重置密码</button>}
                     </div>
@@ -280,6 +430,19 @@ export default function Users() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {editUser && (
+        <UserEditDialog
+          key={editUser.id}
+          user={editUser}
+          depts={depts}
+          classes={classes}
+          busy={editBusy}
+          error={editErr}
+          onClose={() => setEditUser(null)}
+          onSubmit={submitEdit}
+        />
       )}
     </div>
   );

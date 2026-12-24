@@ -4,9 +4,11 @@ import { api, fmtTime } from '../api';
 const ACTION_HINTS: Record<string, string> = {
   'login.succeeded': '登录成功', 'login.failed': '登录失败', logout: '登出',
   'user.created': '创建用户', 'user.updated': '更新用户', 'user.status_changed': '变更用户状态', 'user.password_reset': '重置密码', 'user.roles_updated': '变更角色', 'users.imported': '批量导入用户',
-  'department.created': '新增部门', 'department.updated': '更新部门', 'class_group.created': '新增班级', 'class_group.updated': '更新班级',
+  'department.created': '新增部门', 'department.updated': '更新部门', 'department.deleted': '删除部门',
+  'class_group.created': '新增班级', 'class_group.updated': '更新班级', 'class_group.deleted': '删除班级',
   'app.created': '创建应用', 'app.submitted': '提交申请', 'app.review_approve': '审核通过', 'app.review_reject': '审核驳回', 'app.status_changed': '应用状态变更', 'app.listed_expired': '仅登记到期下线', 'app.credentials_reset': '重置凭证', 'app.callbacks_updated': '更新回调', 'app.grants_updated': '更新可见范围', 'app.attachment_uploaded': '上传附件',
   'settings.updated': '更新系统设置', 'settings.template_updated': '更新申请表模板',
+  'oidc.authorize': 'OIDC 授权成功', 'oidc.authorize_denied': 'OIDC 授权被拒绝', 'oidc.signing_key_rotated': '轮换签名密钥', 'oidc.signing_keys_pruned': '清理过期旧公钥',
 };
 
 export default function Audit() {
